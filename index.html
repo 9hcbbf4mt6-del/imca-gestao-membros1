@@ -181,6 +181,7 @@ async function abrir(k) {
   try {
     if (k === "modelos") return await telaModelos();
     if (k === "fichas") return await telaFichas();
+    if (k === "frequencia") return await telaFrequencia();
     if (k === "aniversarios") return await aniversarios();
     if (k === "relatorios") return await relatorios();
     if (k === "backup") return tela(`${voltar}<h2>Backup</h2><button class="bt" onclick="backup()">Baixar backup</button>`);
@@ -712,6 +713,58 @@ async function baixarFicha(t) {
   const {data, error} = await db.storage.from("documentos").download(`envios/ficha/${FICHAS[t].arquivo}`);
   if (error) return alert("Não foi possível baixar: " + error.message);
   baixar(data, FICHAS[t].nome);
+}
+
+/* ===== Frequência em lista ===== */
+async function telaFrequencia(cultoId) {
+  const [cultos, membros] = await Promise.all([todos("cultos","data_culto"), todos("members","full_name")]);
+  cultos.sort((a, b) => String(b.data_culto).localeCompare(String(a.data_culto)));
+  const ativos = membros.filter(m => String(m.status || "").toLowerCase() === "ativo");
+  if (!cultos.length) return tela(`${voltar}<h2>Frequência</h2><p>Cadastre primeiro o culto.</p><button class="bt" onclick="editar('cultos')">Novo culto</button>`);
+  const atual = cultos.some(c => c.id === cultoId) ? cultoId : cultos[0].id;
+  tela(`${voltar}<h2>Frequência</h2>
+    <label>Culto<select id="culto" onchange="telaFrequencia(this.value).catch(falha)">${cultos.map(c => `<option value="${c.id}" ${c.id === atual ? "selected" : ""}>${esc(c.titulo)} (${esc(mostra(c.data_culto,"datetime-local"))})</option>`).join("")}</select></label>
+    <button class="bt sec" onclick="editar('cultos')">Novo culto</button>
+    <input placeholder="Pesquisar nome" oninput="procurarPresenca(this.value)">
+    <p><b id="total"></b></p>
+    <div id="nomes">${ativos.map(m => `<label class="opcao"><input type="checkbox" class="presenca" value="${m.id}" onchange="contarPresenca()"> ${esc(m.full_name)}</label>`).join("") || "<p>Nenhum membro ativo.</p>"}</div>
+    <button class="bt" id="salvarFreq" disabled>Salvar frequência</button><p class="msg" id="msg"></p>`);
+  const {data: marcados, error} = await db.from("frequencia").select("id,membro_id,presente").eq("culto_id", atual);
+  if (error) return falha(error);
+  const antes = new Map((marcados || []).map(f => [f.membro_id, f]));
+  document.querySelectorAll(".presenca").forEach(c => c.checked = !!antes.get(c.value)?.presente);
+  contarPresenca();
+  $("salvarFreq").disabled = false;
+  $("salvarFreq").onclick = async e => {
+    const botao = e.target;
+    botao.disabled = true; $("msg").textContent = "Salvando...";
+    const novos = [], mudados = [];
+    document.querySelectorAll(".presenca").forEach(c => {
+      const f = antes.get(c.value);
+      if (!f && c.checked) novos.push({culto_id:atual, membro_id:c.value, presente:true});
+      else if (f && !!f.presente !== c.checked) mudados.push({f, presente:c.checked});
+    });
+    let erro = null;
+    if (novos.length) {
+      const r = await db.from("frequencia").insert(novos).select("id,membro_id,presente");
+      erro = r.error;
+      (r.data || []).forEach(f => antes.set(f.membro_id, f));
+    }
+    for (const {f, presente} of mudados) {
+      if (erro) break;
+      ({error: erro} = await db.from("frequencia").update({presente}).eq("id", f.id));
+      if (!erro) f.presente = presente;
+    }
+    botao.disabled = false;
+    $("msg").textContent = erro ? "Não foi possível salvar: " + erro.message : "✅ Frequência salva.";
+  };
+}
+function contarPresenca() {
+  $("total").textContent = `Presentes: ${document.querySelectorAll(".presenca:checked").length}`;
+}
+function procurarPresenca(busca) {
+  const limpo = chaveNome(busca);
+  document.querySelectorAll("#nomes label").forEach(l => l.style.display = chaveNome(l.textContent).includes(limpo) ? "" : "none");
 }
 
 async function documentos(k, id) {
