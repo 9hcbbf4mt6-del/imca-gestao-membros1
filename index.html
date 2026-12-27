@@ -2459,6 +2459,68 @@ window.atualizarContagens = async function () {
 };
 db.auth.getSession().then(({ data }) => { if (data.session) atualizarContagens(); });
 </script>
+<script>
+/* CORREÇÃO 3: visitantes */
+const listaAnterior = carregarListaModuloIMCA;
+carregarListaModuloIMCA = async function (chave) {
+  if (chave !== "visitantes") return listaAnterior(chave);
+  const area = document.getElementById("conteudoModulo");
+  const { data, error } = await db.from("visitantes")
+    .select("*").order("criado_em", { ascending: false });
+  if (error) {
+    area.innerHTML = `<div class="painel">Erro: ${escaparTextoIMCA(error.message)}</div>`;
+    return;
+  }
+  registrosModuloIMCA = data;
+  mostrarListaModuloIMCA(chave);
+};
+
+const formularioAnterior = novoRegistroIMCA;
+novoRegistroIMCA = function (chave, registro = null) {
+  if (chave !== "visitantes") return formularioAnterior(chave, registro);
+
+  const copia = registro && { ...registro,
+    retornou: registro.retornou === true ? "Sim"
+            : registro.retornou === false ? "Não" : "" };
+  formularioAnterior(chave, copia);
+
+  const antigo = document.getElementById("formRegistroIMCA");
+  const form = antigo.cloneNode(true);
+  antigo.replaceWith(form);
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const v = (nome) => form.elements[nome].value.trim() || null;
+    const dados = {
+      nome: v("nome"),
+      telefone: v("telefone"),
+      data_visita: v("data_visita"),
+      observacoes: v("observacoes"),
+      retornou: v("retornou") === null ? null : v("retornou") === "Sim"
+    };
+    const msg = document.getElementById("mensagemRegistroIMCA");
+    if (!dados.nome) {
+      msg.textContent = "Informe o nome.";
+      msg.classList.remove("oculto");
+      return;
+    }
+    const botao = form.querySelector("[type=submit]");
+    botao.disabled = true;
+    const consulta = registro
+      ? db.from("visitantes").update(dados).eq("id", registro.id)
+      : db.from("visitantes").insert(dados);
+    const { error } = await consulta.select().single();
+    if (error) {
+      botao.disabled = false;
+      msg.textContent = "Não foi possível salvar: " + error.message;
+      msg.classList.remove("oculto");
+      return;
+    }
+    await atualizarContagens();
+    carregarListaModuloIMCA("visitantes");
+  };
+};
+</script>
 </body>
 </html>
 
