@@ -66,6 +66,11 @@ label.opcao input{width:auto;margin:0}
 @media print{header,#menu,.bt:not(td .bt),input,label{display:none!important}td .bt{border:0;background:none;padding:0;color:#000}}
 .calendario{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 14px}.calendario em{font-style:normal;font-weight:700;text-align:center;font-size:12px}.dia{border:1px solid #e3e8f0;border-radius:8px;min-height:62px;padding:4px;font-size:11px;overflow:hidden}.dia.hoje{border:2px solid #c49a42}.dia span{display:block;background:#fff3dc;border-radius:4px;padding:1px 3px;margin-top:2px;overflow-wrap:anywhere}.cancelado{text-decoration:line-through;opacity:.55}
 .barras{display:flex;gap:3px;align-items:flex-end;margin-bottom:12px}.barras div{flex:1;min-width:0;text-align:center;font-size:10px}.barras i{display:block;background:#c49a42;border-radius:3px 3px 0 0;min-height:2px}.barras b,.barras small{display:block;overflow:hidden}@media print{.barras i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.principais button{--tx:#10294b;color:var(--tx);border-top-color:var(--tx)}
+.principais button:nth-child(1){--tx:#1d4ed8}.principais button:nth-child(2){--tx:#0369a1}.principais button:nth-child(3){--tx:#be185d}.principais button:nth-child(4){--tx:#a16207}.principais button:nth-child(5){--tx:#6d28d9}.principais button:nth-child(6){--tx:#15803d}
+.mod{color:var(--tx,#24324a);font-weight:700}.mod[style*="#fff3dc"]{--tx:#92600a}.mod[style*="#fde8ec"]{--tx:#b0234a}.mod[style*="#e3f6ee"]{--tx:#0f7a52}.mod[style*="#f0eafd"]{--tx:#6d28d9}
+nav button:nth-child(1){color:#10294b}nav button:nth-child(2){color:#1d4ed8}nav button:nth-child(3){color:#92600a}nav button:nth-child(4){color:#0f7a52}nav button:nth-child(5){color:#6d28d9}
+.pendencias{font-size:13px}.pendencias h3{font-size:13px;margin:14px 0 6px}.pendencias p{margin:4px 0}.pendencias .niver{padding:8px;gap:10px;margin-bottom:6px}.pendencias .foto{width:40px;height:40px;font-size:20px}.pendencias .bt{padding:6px 12px;font-size:12px}
 </style>
 </head>
 <body>
@@ -135,8 +140,8 @@ const M = {
   comunicados: ["📢","Comunicados","comunicados","criado_em",[["titulo","Título","text",1],["mensagem","Mensagem","area",1],["data_publicacao","Data de publicação","date"],["ativo","Ativo? (Não = arquivado)",SN]]],
   devocionais: ["📖","Devocionais","devocionais","data_publicacao",[["titulo","Título","text",1],["versiculo","Versículo bíblico","text"],["conteudo","Mensagem e reflexão","area",1],["data_publicacao","Data","date"],["ativo","Ativo?",SN]]]
 };
-const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas"], painel:["📈","Crescimento"], historico:["📜","Histórico de alterações"]};
-const SECRETARIA = ["apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados","fichas"];
+const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas"], painel:["📈","Crescimento"], historico:["📜","Histórico de alterações"], certificados:["🎓","Central de certificados"]};
+const SECRETARIA = ["certificados","apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados","fichas"];
 const pode = k => perfil !== "secretaria" || SECRETARIA.includes(k);
 const podeEditar = k => perfil !== "pastor" || ["visitas","familias","oracao"].includes(k);
 
@@ -172,13 +177,13 @@ const GRUPOS = [
   ["Cultos e agenda", "#fff3dc", ["cultos","frequencia","agenda","ministerios"]],
   ["Cuidado pastoral", "#fde8ec", ["visitantes","visitas","familias","oracao"]],
   ["Comunicação", "#e3f6ee", ["comunicados","devocionais"]],
-  ["Administração", "#f0eafd", ["movimentacao","painel","relatorios","historico","modelos","backup"]]
+  ["Administração", "#f0eafd", ["certificados","movimentacao","painel","relatorios","historico","modelos","backup"]]
 ];
 
 async function inicio() {
   if (!perfil) return;
   const principais = ["membros","batismos","aniversarios","apresentacoes","fichas","convertidos"];
-  tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${(M[k]||EXTRAS[k])[0]}</span>${(M[k]||EXTRAS[k])[1]}<em id="n_${k}"></em></button>`).join("")}</div><input id="busca" placeholder="🔍 Buscar membro pelo nome" oninput="buscarMembro(this.value)" autocomplete="off"><div id="achados"></div><div id="painelVisitas"></div><div id="painelAgenda"></div><div id="painelNiver"></div>${GRUPOS.map(([titulo, cor, itens]) => {
+  tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${(M[k]||EXTRAS[k])[0]}</span>${(M[k]||EXTRAS[k])[1]}<em id="n_${k}"></em></button>`).join("")}</div><input id="busca" placeholder="🔍 Buscar membro pelo nome" oninput="buscarMembro(this.value)" autocomplete="off"><div id="achados"></div><div class="pendencias"><div id="painelVisitas"></div><div id="painelAgenda"></div><div id="painelNiver"></div></div>${GRUPOS.map(([titulo, cor, itens]) => {
     const chaves = itens.filter(pode);
     return chaves.length ? `<h3>${titulo}</h3><div class="grade">${chaves.map(k => {
       const [icone, nome] = M[k] || EXTRAS[k];
@@ -209,6 +214,7 @@ async function abrir(k) {
     if (k === "agenda") return await telaAgenda();
     if (k === "painel") return await painelCrescimento();
     if (k === "historico") return await telaHistorico();
+    if (k === "certificados") return await telaCertificados();
     if (k === "aniversarios") return await aniversarios();
     if (k === "relatorios") return await relatorios();
     if (k === "backup") return await telaBackup();
@@ -246,7 +252,7 @@ function filtrar(k, busca) {
   $("linhas").innerHTML = lista.map(r => {
     const texto = campos.map(c => mostra(r[c[0]], c[2])).join(" ").toLowerCase();
     if (!texto.includes(busca.toLowerCase())) return "";
-    return `<tr>${campos.slice(0, k === "membros" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+    return `<tr>${campos.slice(0, k === "membros" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="5">Nenhum registro encontrado.</td></tr>`;
 }
 
@@ -445,7 +451,7 @@ async function painelNiver() {
       .sort((a,b) => faltam(a.birth_date) - faltam(b.birth_date));
     area.innerHTML = `<h3>🎂 Aniversariantes de hoje</h3>${deHoje.map(cartaoNiver).join("") || "<p>Nenhum hoje.</p>"}
       <h3>Próximos aniversários</h3>${proximos.map(cartaoNiver).join("") || "<p>Nenhum nos próximos 7 dias.</p>"}
-      <button class="bt sec" onclick="abrir('aniversarios')">Ver calendário</button>`;
+      `;
     mostrarFotos();
   } catch (e) { if ($("painelNiver")) $("painelNiver").innerHTML = `<p class="msg">${esc(e.message)}</p>`; }
 }
@@ -511,28 +517,91 @@ async function relatorios(de, ate) {
     ${secoes.filter(x => x[1].length).map(([t, l]) => `<h3>${t}</h3><div class="area"><table><tbody>${l.map(([n, d]) => `<tr><td>${esc(n)}</td><td>${d}</td></tr>`).join("")}</tbody></table></div>`).join("")}`);
 }
 
+const PASTAS = ["modelos","fotos","documentos"];
+async function listarArquivos(bucket, pasta = "") {
+  let achados = [];
+  for (let i = 0; ; i += 100) {
+    const {data, error} = await db.storage.from(bucket).list(pasta, {limit:100, offset:i, sortBy:{column:"name", order:"asc"}});
+    if (error) throw error;
+    for (const a of data) {
+      const caminho = pasta ? `${pasta}/${a.name}` : a.name;
+      if (a.id) achados.push(caminho);
+      else achados = achados.concat(await listarArquivos(bucket, caminho));
+    }
+    if (data.length < 100) return achados;
+  }
+}
+const ORDEM = ["agenda_series","cultos","members","membros","novos_convertidos","batismos","apresentacoes_bebes","visitantes","retornos_visitantes","agenda","ministerios","ministry_members","frequencia","acompanhamento_familiar","familia_membros","familia_atendimentos","visitas_pastorais","pedidos_oracao","oracao_historico","comunicados","devocionais","movimentacao_membros","documentos_emitidos"];
 async function backup() {
+  const msg = $("msg"), botao = $("btBackup");
+  botao.disabled = true;
   try {
-    const dados = {};
-    const tabelas = new Set([...Object.values(M).map(m => m[2]), "membros", "profiles", "retornos_visitantes", "familia_membros", "familia_atendimentos", "oracao_historico", "documentos_emitidos", "envios_aniversario", "agenda_series", "historico_alteracoes", "ministries", "ministry_members"]);
-    for (const t of tabelas) { if (perfil === "secretaria") break; try { dados[t] = await todos(t); } catch (e) { if (e.code !== "PGRST205") throw e; } }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], {type:"application/json"}));
-    a.download = `backup_imca_${hoje()}.json`;
-    a.click();
+    const dados = {}, zip = new JSZip(), falhas = [];
+    for (const t of [...ORDEM, "profiles", "envios_aniversario", "historico_alteracoes"]) {
+      msg.textContent = "Copiando dados: " + t;
+      try { dados[t] = await todos(t); } catch (e) { if (e.code !== "PGRST205") throw e; }
+    }
+    zip.file("dados.json", JSON.stringify(dados, null, 2));
+    let n = 0;
+    for (const bucket of PASTAS) for (const caminho of await listarArquivos(bucket)) {
+      msg.textContent = `Copiando arquivos: ${++n}`;
+      const {data, error} = await db.storage.from(bucket).download(caminho);
+      if (error) falhas.push(`${bucket}/${caminho}`);
+      else zip.file(`arquivos/${bucket}/${caminho}`, data);
+    }
+    msg.textContent = "Montando o arquivo...";
+    baixar(await zip.generateAsync({type:"blob"}), `backup_imca_${hoje()}${falhas.length ? "_INCOMPLETO" : ""}.zip`);
+    if (falhas.length) { botao.disabled = false; return msg.textContent = `Backup INCOMPLETO: ${falhas.length} arquivo(s) não copiados. A data não foi registrada. Tente de novo.`; }
     const {data:{user}} = await db.auth.getUser();
     const {data: p} = await db.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
     const r = await db.from("backups").insert({feito_por_nome:p?.full_name || user.email});
-    if (r.error) alert("O arquivo foi gerado, mas a data não foi registrada: " + r.error.message);
-    telaBackup().catch(falha);
-  } catch (e) { alert("Backup não concluído: " + e.message); }
+    await telaBackup();
+    $("msg").textContent = r.error ? "O arquivo foi gerado, mas a data não foi registrada: " + r.error.message : `✅ Backup baixado com ${n} arquivo(s). Confira se ele está na pasta Downloads.`;
+  } catch (e) { botao.disabled = false; msg.textContent = "Backup não concluído: " + e.message; }
+}
+async function recuperar(input) {
+  const arquivo = input.files[0];
+  input.value = "";
+  if (!arquivo) return;
+  const msg = $("msg");
+  try {
+    msg.textContent = "Lendo o backup...";
+    const zip = await JSZip.loadAsync(arquivo);
+    const dados = JSON.parse(await zip.file("dados.json").async("string"));
+    if (!confirm("Recuperar este backup? Só volta o que estiver FALTANDO. O que existe hoje não é alterado nem apagado.")) return msg.textContent = "";
+    let voltaram = 0, falharam = 0;
+    for (const t of ORDEM.filter(t => dados[t]?.length)) {
+      msg.textContent = "Conferindo: " + t;
+      const tem = new Set((await todos(t)).map(r => r.id));
+      for (const linha of dados[t].filter(r => !tem.has(r.id))) {
+        const {error} = await db.from(t).insert(linha);
+        error ? falharam++ : voltaram++;
+      }
+    }
+    let arquivos = 0;
+    for (const bucket of PASTAS) {
+      const tem = new Set(await listarArquivos(bucket));
+      const prefixo = `arquivos/${bucket}/`;
+      for (const nome of Object.keys(zip.files).filter(n => n.startsWith(prefixo) && !zip.files[n].dir)) {
+        const caminho = nome.slice(prefixo.length);
+        if (tem.has(caminho)) continue;
+        msg.textContent = "Recuperando arquivos: " + (arquivos + 1);
+        const tipo = {png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", pdf:"application/pdf"}[caminho.split(".").pop().toLowerCase()];
+        const {error} = await db.storage.from(bucket).upload(caminho, new Blob([await zip.files[nome].async("arraybuffer")], {type:tipo}), {upsert:false, contentType:tipo});
+        error ? falharam++ : arquivos++;
+      }
+    }
+    msg.textContent = `Recuperação terminada: ${voltaram} registro(s) e ${arquivos} arquivo(s) voltaram.` + (falharam ? ` ${falharam} item(ns) não puderam voltar.` : "");
+  } catch (e) { msg.textContent = "Não foi possível recuperar: " + e.message; }
 }
 async function telaBackup() {
   const feitos = await todos("backups","feito_em");
   const u = feitos.sort((a, b) => b.feito_em.localeCompare(a.feito_em))[0];
   tela(`${voltar}<h2>Backup</h2><p><b>Último backup:</b> ${u ? esc(mostra(u.feito_em,"datetime-local")) + " por " + esc(u.feito_por_nome) : "nenhum registrado"}</p>
-    <button class="bt" onclick="backup()">Baixar backup dos dados</button>
-    <p>O arquivo leva os dados dos cadastros. Fotos, anexos e modelos ainda não vão junto. Guarde o arquivo em local seguro, pois tem dados pessoais.</p>`);
+    <button class="bt" id="btBackup" onclick="backup()">Baixar backup completo (ZIP)</button>
+    <p>Leva os dados, fotos, anexos, documentos e modelos. Tem dados pessoais: guarde em local seguro e nunca envie ao GitHub.</p>
+    ${perfil === "administrativo" ? `<h3>Recuperar de um backup</h3><label>Escolha o arquivo ZIP do backup<input type="file" accept=".zip" onchange="recuperar(this)"></label><p>Só volta o que estiver faltando. Os logins dos membros não são recriados.</p>` : ""}
+    <p class="msg" id="msg"></p>`);
 }
 
 /* ===== Retornos, atendimentos das famílias e histórico de oração ===== */
@@ -1137,6 +1206,107 @@ async function telaHistorico() {
     <input placeholder="Pesquisar por nome ou quem alterou" oninput="const q=chaveNome(this.value);document.querySelectorAll('#hist tr').forEach(l=>l.style.display=chaveNome(l.textContent).includes(q)?'':'none')">
     <div class="area"><table><tbody id="hist">${data.map(h => `<tr><td><b>${esc(h.quem_nome)}</b> ${h.acao}: ${esc(nomes[h.tabela] || h.tabela)}${h.registro ? " – " + esc(h.registro) : ""}<br><small>${new Date(h.quando).toLocaleString("pt-BR")}${h.campos ? " • campos: " + esc(h.campos) : ""}</small></td></tr>`).join("") || "<tr><td>Nenhuma alteração registrada ainda.</td></tr>"}</tbody></table></div>`);
 }
+async function telaMinisterio(id) {
+  tela("<p>Carregando...</p>");
+  const voltaM = `<button class="bt sec" onclick="abrir('ministerios')">Voltar</button>`;
+  const teste = await db.from("ministry_members").select("id, ministerios(id)").limit(1);
+  if (teste.error) return tela(`${voltaM}<p>Esta parte ainda precisa ser ativada no banco de dados.</p>`);
+  const [ministerios, membros, vinculos] = await Promise.all([todos("ministerios","nome"), todos("members","full_name"), todos("ministry_members")]);
+  const m = ministerios.find(x => x.id === id), edita = podeEditar("ministerios");
+  const nomeM = new Map(membros.map(x => [x.id, x]));
+  const meus = vinculos.filter(v => v.ministry_id === id).sort((a, b) => String(nomeM.get(a.member_id)?.full_name).localeCompare(String(nomeM.get(b.member_id)?.full_name), "pt-BR"));
+  tela(`${voltaM}<h2>${esc(m.nome)}</h2><p>Responsável: ${esc(m.responsavel) || "não informado"} • ${meus.length} integrante(s)</p>
+    <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+    ${edita ? `<label>Membro<select id="mMembro"><option value="">Selecione</option>${membros.filter(x => String(x.status).toLowerCase() === "ativo" && !meus.some(v => v.member_id === x.id)).map(x => `<option value="${x.id}">${esc(x.full_name)}</option>`).join("")}</select></label><label>Função<input id="mFuncao" placeholder="Ex.: líder, músico, professor"></label><label>Desde<input type="date" id="mDesde" value="${hoje()}"></label><button class="bt" onclick="porNoMinisterio('${id}')">Vincular</button>` : ""}
+    <div class="area"><table><thead><tr><th>Nome</th><th>Função</th><th>Desde</th><th></th></tr></thead><tbody>${meus.map(v => `<tr><td>${esc(nomeM.get(v.member_id)?.full_name)}</td><td>${esc(v.function_name)}</td><td>${mostra(v.joined_at,"date")}</td><td>${edita ? `<button class="bt sec" onclick="mudarFuncao('${v.id}','${id}')">Função</button><button class="bt sec" onclick="tirarDoMinisterio('${v.id}','${id}')">Remover</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="4">Nenhum integrante.</td></tr>`}</tbody></table></div>`);
+}
+async function porNoMinisterio(id) {
+  if (!$("mMembro").value) return alert("Escolha o membro.");
+  const r = await db.from("ministry_members").insert({ministry_id:id, member_id:$("mMembro").value, function_name:$("mFuncao").value.trim() || null, joined_at:$("mDesde").value || null});
+  if (r.error) return alert("Não foi possível vincular: " + r.error.message);
+  telaMinisterio(id).catch(falha);
+}
+async function mudarFuncao(vinculo, id) {
+  const funcao = prompt("Nova função:");
+  if (funcao === null) return;
+  const r = await db.from("ministry_members").update({function_name:funcao.trim() || null}).eq("id", vinculo);
+  if (r.error) return alert("Não foi possível alterar: " + r.error.message);
+  telaMinisterio(id).catch(falha);
+}
+async function tirarDoMinisterio(vinculo, id) {
+  if (!confirm("Remover do ministério? O cadastro do membro não é apagado.")) return;
+  const r = await db.from("ministry_members").delete().eq("id", vinculo);
+  if (r.error) return alert("Não foi possível remover: " + r.error.message);
+  telaMinisterio(id).catch(falha);
+}
+
+/* ===== Central de certificados ===== */
+const TIPOS_DOC = {carteirinha:"Carteirinha", membro:"Certificado de membro", batismo:"Certificado de batismo", apresentacao:"Certificado de apresentação"};
+let docsCentral = [];
+async function telaCertificados() {
+  const [membros, batismos, apresentacoes] = await Promise.all([todos("members","full_name"), todos("batismos","nome"), todos("apresentacoes_bebes","data_apresentacao")]);
+  const ativosL = membros.filter(m => String(m.status || "").toLowerCase() === "ativo");
+  const batizados = new Set(batismos.map(b => chaveNome(b.nome)));
+  docsCentral = [
+    ...ativosL.flatMap(m => [{tipo:"carteirinha", k:"membros", r:m}, {tipo:"membro", k:"membros", r:m}]),
+    ...batismos.map(r => ({tipo:"batismo", k:"batismos", r})),
+    ...ativosL.filter(m => m.data_batismo && !batizados.has(chaveNome(m.full_name))).map(r => ({tipo:"batismo", k:"membros", r})),
+    ...apresentacoes.map(r => ({tipo:"apresentacao", k:"apresentacoes", r}))
+  ].sort((a, b) => String(a.r.full_name || a.r.nome).localeCompare(String(b.r.full_name || b.r.nome), "pt-BR"));
+  tela(`${voltar}<h2>Central de certificados</h2>
+    <label>Tipo de documento<select id="cdTipo" onchange="filtrarCentral()"><option value="">Todos</option>${Object.entries(TIPOS_DOC).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label>
+    <input id="cdBusca" placeholder="Pesquisar nome" oninput="filtrarCentral()">
+    <button class="bt sec" onclick="marcarCentral(true)">Selecionar todos</button><button class="bt sec" onclick="marcarCentral(false)">Limpar seleção</button>
+    <p><b id="cdTotal">0 selecionado(s)</b></p>
+    <button class="bt" onclick="gerarCentral('pdf', this)">Gerar um único PDF</button><button class="bt sec" onclick="gerarCentral('zip', this)">Arquivos separados (ZIP)</button><p class="msg" id="msgLote"></p>
+    <div class="area"><table><tbody>${docsCentral.map((d, i) => `<tr class="cd" data-t="${d.tipo}" data-n="${esc(chaveNome(d.r.full_name || d.r.nome))}"><td><label class="opcao"><input type="checkbox" class="caixa cdSel" value="${i}" onchange="contarCentral()"><span><b>${esc(d.r.full_name || d.r.nome)}</b><br><small>${TIPOS_DOC[d.tipo]}</small></span></label></td><td><button class="bt sec" onclick="abrirDoCentral(${i})">Abrir</button></td></tr>`).join("") || "<tr><td>Nenhum documento disponível.</td></tr>"}</tbody></table></div>`);
+}
+function filtrarCentral() {
+  const t = $("cdTipo").value, q = chaveNome($("cdBusca").value);
+  document.querySelectorAll("tr.cd").forEach(l => l.style.display = (!t || l.dataset.t === t) && l.dataset.n.includes(q) ? "" : "none");
+}
+const contarCentral = () => $("cdTotal").textContent = document.querySelectorAll(".cdSel:checked").length + " selecionado(s)";
+function marcarCentral(sim) {
+  document.querySelectorAll("tr.cd").forEach(l => { if (!sim || l.style.display !== "none") l.querySelector(".cdSel").checked = sim; });
+  contarCentral();
+}
+function abrirDoCentral(i) {
+  const d = docsCentral[i];
+  documentos(d.k, d.r.id);
+}
+async function gerarCentral(formato, botao) {
+  const msg = $("msgLote"), escolhidos = [...document.querySelectorAll(".cdSel:checked")].map(c => docsCentral[c.value]);
+  if (!escolhidos.length) return msg.textContent = "Marque pelo menos um documento.";
+  botao.disabled = true;
+  const falhas = [], zip = formato === "zip" ? new JSZip() : null;
+  let pdf = null, feitos = 0;
+  try {
+    await carregarFontes();
+    for (const [n, d] of escolhidos.entries()) {
+      const nome = d.r.full_name || d.r.nome;
+      msg.textContent = `Gerando ${n + 1} de ${escolhidos.length}...`;
+      try {
+        const c = d.tipo === "carteirinha" ? await carteirinha(d.r) : await certificado(d.tipo, d.r);
+        if (zip) zip.file(`${d.tipo}_${nome.replace(/[^\p{L}\p{N}]+/gu, "_")}_${String(n + 1).padStart(3, "0")}.${d.tipo === "carteirinha" ? "png" : "pdf"}`, await gerarArquivo(c, d.tipo));
+        else {
+          const pag = d.tipo === "apresentacao" ? [595.28, 425.2] : d.tipo === "carteirinha" ? [510, 510 * c.height / c.width] : [841.89, 595.28];
+          const deitado = pag[0] >= pag[1] ? "landscape" : "portrait";
+          if (!pdf) pdf = new jspdf.jsPDF({orientation:deitado, unit:"pt", format:pag});
+          else pdf.addPage(pag, deitado);
+          pdf.addImage(c.toDataURL("image/jpeg", .92), "JPEG", 0, 0, ...pag);
+        }
+        feitos++;
+      } catch (e) { falhas.push(`${nome}: ${e.message}`); }
+    }
+    if (feitos) {
+      if (zip) baixar(await zip.generateAsync({type:"blob"}), `documentos_${hoje()}.zip`);
+      else baixar(pdf.output("blob"), `documentos_${hoje()}.pdf`);
+    }
+    msg.textContent = `${feitos} documento(s) gerado(s).` + (falhas.length ? " Não gerados: " + falhas.join("; ") : "");
+  } catch (e) { msg.textContent = e.message; }
+  botao.disabled = false;
+}
+
 function contarPresenca() {
   const n = col => document.querySelectorAll(`.presenca[data-col=${col}]:checked`).length;
   $("total").textContent = `Presentes: ${n("membro_id") + n("convertido_id")} (membros: ${n("membro_id")}, novos convertidos: ${n("convertido_id")})`;
