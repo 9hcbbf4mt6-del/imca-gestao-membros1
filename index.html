@@ -73,7 +73,7 @@ const M = {
   convertidos: ["🌱","Novos convertidos","novos_convertidos","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_conversao","Data da conversão","date"],["acompanhado","Em acompanhamento?",SN],["observacoes","Observações","area"]]],
   batismos: ["💧","Batismos","batismos","nome",[["nome","Nome","text",1],["data_batismo","Data do batismo","date"],["observacoes","Observações","area"]]],
   visitantes: ["🤝","Visitantes","visitantes","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_visita","Data da visita","date"],["retornou","Retornou?",SN],["observacoes","Observações","area"]]],
-  apresentacoes: ["👶","Apresentação de crianças","apresentacoes_bebes","data_apresentacao",[["nome","Nome da criança","text",1],["data_nascimento","Nascimento","date"],["responsaveis","Pais ou responsáveis","text"],["data_apresentacao","Data da apresentação","date"],["observacoes","Observações","area"]]],
+  apresentacoes: ["👶","Apresentação de bebês","apresentacoes_bebes","data_apresentacao",[["nome","Nome do bebê","text",1],["data_nascimento","Nascimento","date"],["responsaveis","Pais ou responsáveis","text"],["data_apresentacao","Data da apresentação","date"],["observacoes","Observações","area"]]],
   cultos: ["🕊️","Cultos","cultos","data_culto",[["titulo","Culto","text",1],["data_culto","Data e hora","datetime-local",1],["descricao","Descrição","area"]]],
   frequencia: ["📋","Frequência","frequencia","criado_em",[["membro_id","Membro","@membros",1],["culto_id","Culto","@cultos",1],["presente","Presente?",SN]]],
   movimentacao: ["🔄","Movimentação","movimentacao_membros","data_movimentacao",[["membro_id","Membro","@membros",1],["tipo","Tipo",["Transferência","Desligamento","Mudança de congregação","Outro"],1],["data_movimentacao","Data","date"],["descricao","Descrição","area"]]],
@@ -114,7 +114,7 @@ async function entrou() {
 }
 
 const GRUPOS = [
-  ["Pessoas", "#e8efff", ["aniversarios"]],
+  
   ["Cultos e agenda", "#fff3dc", ["cultos","frequencia","agenda","ministerios"]],
   ["Cuidado pastoral", "#fde8ec", ["visitas","familias","oracao"]],
   ["Comunicação", "#e3f6ee", ["comunicados","devocionais"]],
@@ -123,15 +123,19 @@ const GRUPOS = [
 
 async function inicio() {
   if (!perfil) return;
-  const principais = ["membros","convertidos","visitantes","batismos","apresentacoes"];
-  tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${M[k][0]}</span>${M[k][1]}<em id="n_${k}"></em></button>`).join("")}</div>${GRUPOS.map(([titulo, cor, itens]) => {
+  const principais = ["membros","convertidos","visitantes","batismos","apresentacoes","aniversarios"];
+  tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${(M[k]||EXTRAS[k])[0]}</span>${(M[k]||EXTRAS[k])[1]}<em id="n_${k}"></em></button>`).join("")}</div>${GRUPOS.map(([titulo, cor, itens]) => {
     const chaves = itens.filter(pode);
     return chaves.length ? `<h3>${titulo}</h3><div class="grade">${chaves.map(k => {
       const [icone, nome] = M[k] || EXTRAS[k];
       return `<button class="mod" style="--cor:${cor}" onclick="abrir('${k}')"><span>${icone}</span>${nome}</button>`;
     }).join("")}</div>` : "";
   }).join("")}`);
-  for (const k of principais) {
+  todos("members").then(t => {
+    const mes = new Date().getMonth() + 1;
+    if ($("n_aniversarios")) $("n_aniversarios").textContent = t.filter(m => +(m.birth_date || "").slice(5,7) === mes).length;
+  }).catch(() => {});
+  for (const k of principais.filter(k => M[k])) {
     const {count} = await db.from(M[k][2]).select("*", {count:"exact", head:true});
     if ($("n_" + k)) $("n_" + k).textContent = count ?? "";
   }
