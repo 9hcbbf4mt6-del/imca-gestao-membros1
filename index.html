@@ -68,25 +68,25 @@ footer{text-align:center;padding:25px;color:#687386;font-size:12px}
 
 <div class="grid">
 
-<div class="card"><span>👥</span><h3>Membros</h3></div>
+<button class="card" type="button" onclick="abrirModulo('Membros')"><span>👥</span><h3>Membros</h3></button>
 
-<div class="card"><span>🌱</span><h3>Novos convertidos</h3></div>
+<button class="card" type="button" onclick="abrirModulo('Novos convertidos')"><span>🌱</span><h3>Novos convertidos</h3></button>
 
-<div class="card"><span>💧</span><h3>Batismos</h3></div>
+<button class="card" type="button" onclick="abrirModulo('Batismos')"><span>💧</span><h3>Batismos</h3></button>
 
-<div class="card"><span>📋</span><h3>Movimentação</h3></div>
+<button class="card" type="button" onclick="abrirModulo('Movimentação')"><span>📋</span><h3>Movimentação</h3></button>
 
-<div class="card"><span>📇</span><h3>Carteirinhas</h3></div>
+<button class="card" type="button" onclick="abrirModulo('Carteirinhas')"><span>🎟️</span><h3>Carteirinhas</h3></button>
 
-<div class="card"><span>📜</span><h3>Certificados</h3></div>
+<button class="card" type="button" onclick="abrirModulo('Certificados')"><span>📜</span><h3>Certificados</h3></button>
 
-<div class="card"><span>⛪</span><h3>Frequência</h3></div>
+<button class="card" type="button" onclick="abrirModulo('Frequência')"><span>⛪</span><h3>Frequência</h3></button>
 
-<div class="card"><span>🤝</span><h3>Visitantes</h3></div>
+<button class="card" type="button" onclick="abrirModulo('Visitantes')"><span>🤝</span><h3>Visitantes</h3></button>
 
-<div class="card"><span>📅</span><h3>Agenda</h3></div>
+<button class="card" type="button" onclick="abrirModulo('Agenda')"><span>📅</span><h3>Agenda</h3></button>
 
-<div class="card"><span>🎂</span><h3>Aniversários</h3></div>
+<button class="card" type="button" onclick="abrirModulo('Aniversários')"><span>🎂</span><h3>Aniversários</h3></button>
 
 </div>
 
@@ -111,7 +111,11 @@ SUPABASE_KEY
 document.getElementById('status').textContent =
 
 'Configuração inicial do Supabase preparada.';
+function abrirModulo(nome) {
 
+  alert("Módulo selecionado: " + nome);
+
+}
 </script>
 
 </body>
