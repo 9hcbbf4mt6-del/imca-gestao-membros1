@@ -117,7 +117,7 @@ const M = {
   comunicados: ["📢","Comunicados","comunicados","criado_em",[["titulo","Título","text",1],["mensagem","Mensagem","area",1],["ativo","Ativo?",SN]]],
   devocionais: ["📖","Devocionais","devocionais","data_publicacao",[["titulo","Título","text",1],["conteudo","Mensagem","area",1],["data_publicacao","Data","date"],["ativo","Ativo?",SN]]]
 };
-const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas de membro"]};
+const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas"]};
 const SECRETARIA = ["apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados","fichas"];
 const pode = k => perfil !== "secretaria" || SECRETARIA.includes(k);
 
@@ -680,34 +680,38 @@ function envioZap(onde, {preparar, caminho, mime, nome, telefone, texto}) {
 }
 
 /* ===== Aba Fichas de membro ===== */
-const FICHA_BRANCA = "envios/ficha/ficha_de_membro.pdf";
+const FICHAS = {
+  membro: {titulo:"Ficha de membro", arquivo:"ficha_de_membro.pdf", nome:"Ficha_de_membro_IMCA.pdf",
+    texto:"Olá! Segue a ficha de membro da IMCA. Preencha digitando, salve em PDF e nos envie de volta, junto com sua foto. O link vale 7 dias:"},
+  batismo: {titulo:"Ficha de batismo", arquivo:"ficha_de_batismo.pdf", nome:"Ficha_de_batismo_IMCA.pdf",
+    texto:"Olá! Segue a ficha de batismo da IMCA. Preencha, salve em PDF e nos envie de volta. O link vale 7 dias:"}
+};
 async function telaFichas() {
   const {data, error} = await db.storage.from("documentos").list("envios/ficha");
   if (error) return falha(error);
-  const tem = data.some(a => a.name === "ficha_de_membro.pdf");
-  tela(`${voltar}<h2>Fichas de membro</h2>
-    <h3>1. Ficha em branco</h3>
-    <label>${tem ? "Trocar a ficha" : "Envie aqui a ficha em branco (PDF), uma única vez"}<input type="file" accept="application/pdf" onchange="guardarFicha(this)"></label><p class="msg" id="msgFicha"></p>
-    ${tem ? `<button class="bt sec" onclick="baixarFicha()">Baixar ficha em branco</button><div id="zapFicha"></div>` : ""}
-    <h3>2. Cadastrar fichas preenchidas</h3>
+  const tem = t => data.some(a => a.name === FICHAS[t].arquivo);
+  tela(`${voltar}<h2>Fichas</h2>
+    ${Object.entries(FICHAS).map(([t, f]) => `<h3>${f.titulo} em branco</h3>
+      <label>${tem(t) ? "Trocar a ficha" : "Envie aqui a ficha em branco (PDF), uma única vez"}<input type="file" accept="application/pdf" onchange="guardarFicha('${t}', this)"></label><p class="msg" id="msg_${t}"></p>
+      ${tem(t) ? `<button class="bt sec" onclick="baixarFicha('${t}')">Baixar ${f.titulo.toLowerCase()}</button><div id="zap_${t}"></div>` : ""}`).join("")}
+    <h3>Cadastrar fichas de membro preenchidas</h3>
     <p>Salve as fichas recebidas no computador e escolha uma ou várias.</p>
     <label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF<input type="file" accept="application/pdf" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>`);
-  if (tem) envioZap($("zapFicha"), {caminho:FICHA_BRANCA, nome:"Ficha_de_membro_IMCA.pdf", telefone:"",
-    texto:"Olá! Segue a ficha de membro da IMCA. Preencha digitando, salve em PDF e nos envie de volta, junto com sua foto. O link vale 7 dias:"});
+  for (const [t, f] of Object.entries(FICHAS)) if (tem(t)) envioZap($("zap_" + t), {caminho:`envios/ficha/${f.arquivo}`, nome:f.nome, telefone:"", texto:f.texto});
 }
-async function guardarFicha(input) {
-  const a = input.files[0];
+async function guardarFicha(t, input) {
+  const a = input.files[0], aviso = $("msg_" + t);
   if (!a) return;
-  if (a.type !== "application/pdf" || a.size > 10e6) return $("msgFicha").textContent = "Escolha um PDF de até 10 MB.";
-  $("msgFicha").textContent = "Enviando...";
-  const {error} = await db.storage.from("documentos").upload(FICHA_BRANCA, a, {upsert:true, contentType:"application/pdf"});
-  if (error) return $("msgFicha").textContent = "Não foi possível enviar: " + error.message;
+  if (a.type !== "application/pdf" || a.size > 10e6) return aviso.textContent = "Escolha um PDF de até 10 MB.";
+  aviso.textContent = "Enviando...";
+  const {error} = await db.storage.from("documentos").upload(`envios/ficha/${FICHAS[t].arquivo}`, a, {upsert:true, contentType:"application/pdf"});
+  if (error) return aviso.textContent = "Não foi possível enviar: " + error.message;
   telaFichas();
 }
-async function baixarFicha() {
-  const {data, error} = await db.storage.from("documentos").download(FICHA_BRANCA);
+async function baixarFicha(t) {
+  const {data, error} = await db.storage.from("documentos").download(`envios/ficha/${FICHAS[t].arquivo}`);
   if (error) return alert("Não foi possível baixar: " + error.message);
-  baixar(data, "Ficha_de_membro_IMCA.pdf");
+  baixar(data, FICHAS[t].nome);
 }
 
 async function documentos(k, id) {
