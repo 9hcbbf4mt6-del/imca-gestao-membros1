@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+
+<html lang="pt-BR">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>IMCA - Gestão de Membros</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;font-family:Arial;background:#f5f6f8;color:#243047}
+
+header{background:#142b4a;color:white;padding:25px 20px}
+
+header h1{margin:0;font-size:23px}
+
+header p{margin-bottom:0;color:#e5c36a}
+
+main{padding:20px;max-width:650px;margin:auto}
+
+h2{font-size:21px}
+
+.status{background:white;padding:16px;border-radius:12px;margin-bottom:20px}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+.card{background:white;padding:20px 12px;border-radius:13px;text-align:center;border:1px solid #e3e5e9}
+
+.card span{font-size:27px}
+
+.card h3{font-size:15px;margin-bottom:0}
+
+footer{text-align:center;padding:25px;color:#687386;font-size:12px}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+<h1>IMCA | Gestão de Membros</h1>
+
+<p>Igreja Missionária Casa de Adoração</p>
+
+</header>
+
+<main>
+
+<div class="status">
+
+<strong>Bem-vindo ao sistema IMCA</strong>
+
+<p id="status">Preparando conexão com o banco de dados...</p>
+
+</div>
+
+<h2>Gestão da Igreja</h2>
+
+<div class="grid">
+
+<div class="card"><span>👥</span><h3>Membros</h3></div>
+
+<div class="card"><span>🌱</span><h3>Novos convertidos</h3></div>
+
+<div class="card"><span>💧</span><h3>Batismos</h3></div>
+
+<div class="card"><span>📋</span><h3>Movimentação</h3></div>
+
+<div class="card"><span>📇</span><h3>Carteirinhas</h3></div>
+
+<div class="card"><span>📜</span><h3>Certificados</h3></div>
+
+<div class="card"><span>⛪</span><h3>Frequência</h3></div>
+
+<div class="card"><span>🤝</span><h3>Visitantes</h3></div>
+
+<div class="card"><span>📅</span><h3>Agenda</h3></div>
+
+<div class="card"><span>🎂</span><h3>Aniversários</h3></div>
+
+</div>
+
+</main>
+
+<footer>IMCA © Sistema de Gestão de Membros</footer>
+
+<script>
+
+const SUPABASE_URL = 'https://eopnslszotcdqxbjeiie.supabase.co';
+
+const SUPABASE_KEY = 'sb_publishable_MNBqraJH6BuMnGg1H2LgoA_S6zjkLgm';
+
+const client = window.supabase.createClient(
+
+SUPABASE_URL,
+
+SUPABASE_KEY
+
+);
+
+document.getElementById('status').textContent =
+
+'Configuração inicial do Supabase preparada.';
+
+</script>
+
+</body>
+
+</html>
