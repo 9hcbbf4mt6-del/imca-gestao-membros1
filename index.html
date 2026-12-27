@@ -2350,6 +2350,115 @@ alert("Conta: " + usuarioAtual.email + "\nPerfil: " + JSON.stringify(r.data) + "
   carregarModuloIMCA(chave);
 };
 </script>
+<script>
+/* CORREÇÃO 2: cadastro de membros na tabela members */
+const camposNovos = [
+  ["full_name","Nome completo *","text"], ["birth_date","Data de nascimento","date"],
+  ["phone","Telefone","tel"], ["email","E-mail","email"],
+  ["address","Endereço","text"], ["marital_status","Estado civil","estado"],
+  ["came_from_other_church","Veio de outra igreja?","simnao"], ["previous_church","Igreja anterior","text"],
+  ["had_role","Já exerceu cargo?","simnao"], ["previous_role","Cargo anterior","text"],
+  ["notes","Observações","textarea"]
+];
+
+telaCadastroMembroIMCA = function (m = null) {
+  membroSelecionado = m ? m.id : null;
+  const campo = ([nome, rotulo, tipo]) => {
+    const v = String(m?.[nome] ?? "");
+    let entrada;
+    if (tipo === "estado" || tipo === "simnao") {
+      const ops = tipo === "simnao" ? [["true","Sim"],["false","Não"]]
+        : ["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)"].map(x => [x, x]);
+      if (v && !ops.some(o => o[0] === v)) ops.push([v, v]);
+      entrada = `<select name="${nome}"><option value="">Selecione</option>${ops.map(o =>
+        `<option value="${escaparTextoIMCA(o[0])}" ${v === o[0] ? "selected" : ""}>${escaparTextoIMCA(o[1])}</option>`).join("")}</select>`;
+    } else if (tipo === "textarea") {
+      entrada = `<textarea name="${nome}">${escaparTextoIMCA(v)}</textarea>`;
+    } else {
+      entrada = `<input name="${nome}" type="${tipo}" value="${escaparTextoIMCA(v)}" ${nome === "full_name" ? "required" : ""}>`;
+    }
+    return `<div class="campo"><label>${rotulo}</label>${entrada}</div>`;
+  };
+
+  document.getElementById("conteudoModulo").innerHTML = `
+    <div class="painel">
+      <h3>${m ? "Editar membro" : "Novo membro"}</h3>
+      <form id="formMembro">
+        <div class="grade-formulario">${camposNovos.map(campo).join("")}</div>
+        <div class="acoes">
+          <button type="submit" class="primario">Salvar membro</button>
+          <button type="button" class="secundario" onclick="listarMembrosIMCA()">Cancelar</button>
+        </div>
+        <p id="msgMembro" class="mensagem oculto"></p>
+      </form>
+    </div>`;
+
+  document.getElementById("formMembro").onsubmit = async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const botao = form.querySelector("[type=submit]");
+    const msg = document.getElementById("msgMembro");
+    const dados = {};
+    for (const [nome, , tipo] of camposNovos) {
+      const v = form.elements[nome].value.trim();
+      dados[nome] = v === "" ? null : tipo === "simnao" ? v === "true" : v;
+    }
+    if (!dados.full_name) return;
+    dados.updated_at = new Date().toISOString();
+    botao.disabled = true;
+    const consulta = membroSelecionado
+      ? db.from("members").update(dados).eq("id", membroSelecionado)
+      : db.from("members").insert(dados);
+    const { error } = await consulta.select().single();
+    if (error) {
+      botao.disabled = false;
+      msg.textContent = "Não foi possível salvar: " + error.message;
+      msg.classList.remove("oculto");
+      return;
+    }
+    await atualizarContagens();
+    listarMembrosIMCA();
+  };
+};
+
+listarMembrosIMCA = async function () {
+  const area = document.getElementById("conteudoModulo");
+  const { data, error } = await db.from("members").select("*").order("full_name");
+  if (error) {
+    area.innerHTML = `<div class="painel">Erro: ${escaparTextoIMCA(error.message)}</div>`;
+    return;
+  }
+  listaMembrosIMCA = data.map(m => ({ ...m, nome: m.full_name }));
+  area.innerHTML = `
+    <div class="painel">
+      <button class="primario" onclick="telaCadastroMembroIMCA()">+ Novo membro</button>
+      <h3>Lista de membros</h3>
+      <input id="pesquisaMembroIMCA" placeholder="Pesquisar pelo nome..." oninput="filtrarMembrosIMCA()">
+      <div class="tabela-area"><table>
+        <thead><tr><th>Nome</th><th>Telefone</th><th>Ações</th></tr></thead>
+        <tbody id="listaTabelaMembrosIMCA"></tbody>
+      </table></div>
+    </div>`;
+  filtrarMembrosIMCA();
+};
+
+filtrarMembrosIMCA = function () {
+  const busca = document.getElementById("pesquisaMembroIMCA").value.toLowerCase();
+  document.getElementById("listaTabelaMembrosIMCA").innerHTML = listaMembrosIMCA
+    .filter(m => m.full_name.toLowerCase().includes(busca))
+    .map(m => `<tr><td>${escaparTextoIMCA(m.full_name)}</td><td>${escaparTextoIMCA(m.phone)}</td>
+      <td><button class="secundario" onclick="editarMembroIMCA('${m.id}')">Editar</button></td></tr>`)
+    .join("");
+};
+
+const contagensAntigas = atualizarContagens;
+window.atualizarContagens = async function () {
+  await contagensAntigas();
+  const { count, error } = await db.from("members").select("*", { count: "exact", head: true });
+  document.getElementById("totalMembros").textContent = error ? "—" : count;
+};
+db.auth.getSession().then(({ data }) => { if (data.session) atualizarContagens(); });
+</script>
 </body>
 </html>
 
