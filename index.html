@@ -252,6 +252,7 @@ function mostra(v, tipo) {
 function filtrar(k, busca) {
   const campos = M[k][4];
   $("linhas").innerHTML = lista.map(r => {
+    if (k === "membros" && busca.trim() && menorDe12(r)) return "";
     const texto = " " + chaveNome(campos.map(c => mostra(r[c[0]], c[2])).join(" "));
     if (!chaveNome(busca).split(" ").every(l => texto.includes(" " + l))) return "";
     return `<tr>${campos.slice(0, k === "membros" || k === "criancas" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
@@ -664,6 +665,13 @@ async function resolver(item, familia) {
 
 /* ===== Busca rápida, visitas pendentes e painel de crescimento ===== */
 let buscaCache = null;
+/* Menores de 12 anos não aparecem na busca de membros */
+function menorDe12(m) {
+  if (!m.birth_date) return false;
+  const d = new Date(m.birth_date + "T00:00:00");
+  d.setFullYear(d.getFullYear() + 12);
+  return d > new Date();
+}
 async function buscarMembro(texto) {
   const area = $("achados"), q = chaveNome(texto);
   if (!q) return area.innerHTML = "";
@@ -672,7 +680,7 @@ async function buscarMembro(texto) {
     const membros = await buscaCache;
     if ($("busca").value !== texto) return;
     lista = membros;
-    const lst = membros.filter(m => chaveNome(m.full_name).includes(q)).slice(0, 8);
+    const lst = membros.filter(m => !menorDe12(m) && chaveNome(m.full_name).includes(q)).slice(0, 8);
     area.innerHTML = lst.map(m => `<p><b>${esc(m.full_name)}</b>${String(m.status).toLowerCase() === "inativo" ? " (inativo)" : ""}<br><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha</button><button class="bt" onclick="documentos('membros','${m.id}')">Documentos</button><button class="bt sec" onclick="telaAnexos('${m.id}')">Anexos</button></p>`).join("") || "<p>Nenhum membro encontrado.</p>";
   } catch (e) { buscaCache = null; area.innerHTML = `<p class="msg">${esc(e.message)}</p>`; }
 }
