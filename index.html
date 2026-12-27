@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Borel&family=Cormorant+Garamond:wght@700&family=Jost:wght@700&family=Source+Serif+4:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:#24324a;line-height:1.45}
@@ -167,7 +168,6 @@ async function abrir(k) {
     lista = await todos(tabela, ordem);
     selecionados.clear();
     tela(`${voltar}<h2>${M[k][1]}</h2><button class="bt" onclick="editar('${k}')">Novo registro</button>
-      ${k === "membros" ? `<label class="bt sec" style="display:inline-block">📄 Ler ficha (PDF ou foto)<input type="file" accept="application/pdf,image/jpeg,image/png" hidden onchange="lerFicha(this)"></label><p class="msg" id="avisoFicha"></p>` : ""}
       <input placeholder="Pesquisar" oninput="filtrar('${k}',this.value)">
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
@@ -192,7 +192,7 @@ function filtrar(k, busca) {
   $("linhas").innerHTML = lista.map(r => {
     const texto = campos.map(c => mostra(r[c[0]], c[2])).join(" ").toLowerCase();
     if (!texto.includes(busca.toLowerCase())) return "";
-    return `<tr>${campos.slice(0,3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">Editar</button>${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+    return `<tr>${campos.slice(0,3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">Editar</button>${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button><button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="4">Nenhum registro encontrado.</td></tr>`;
 }
 
@@ -683,6 +683,96 @@ async function lerFicha(input) {
 /* ===== Acesso do membro (criado pela equipe) ===== */
 const telefoneLogin = t => { const n = fone(t); return n ? n.slice(2) : ""; };
 const erroDaFuncao = async error => (await error.context?.json?.().catch(() => null))?.erro || error.message;
+
+/* ===== Anexos: ficha e outros documentos. A pasta "anexos" só é visível à equipe ===== */
+async function telaAnexos(id) {
+  const m = lista.find(x => x.id === id), pasta = `anexos/${id}`;
+  tela("<p>Carregando...</p>");
+  const {data, error} = await db.storage.from("documentos").list(pasta, {sortBy:{column:"name", order:"desc"}});
+  if (error) return falha(error);
+  tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Anexos de ${esc(m.full_name)}</h2>
+    <label>Tipo de documento<select id="tipoAnexo">${["Ficha de cadastro","Certidão de casamento","Certificado de batismo","Outro"].map(t => `<option>${t}</option>`).join("")}</select></label>
+    <label>Arquivo (PDF ou foto, até 10 MB)<input type="file" id="arqAnexo" accept="application/pdf,image/jpeg,image/png"></label>
+    <button class="bt" onclick="anexar('${id}', this)">Anexar</button><p class="msg" id="msg"></p>
+    <div class="area"><table>${data.filter(a => a.id).map(a => `<tr><td>${esc(a.name.replace(/^\d+_/, "").replaceAll("-", " "))}<br><small>${new Date(a.created_at).toLocaleDateString("pt-BR")}</small></td>
+      <td><button class="bt sec" onclick="abrirAnexo('${id}','${esc(a.name)}')">Baixar</button><button class="bt" onclick="recortarFoto('${id}','${esc(a.name)}')">Usar foto</button></td></tr>`).join("") || "<tr><td>Nenhum anexo.</td></tr>"}</table></div>`);
+}
+async function anexar(id, botao) {
+  const a = $("arqAnexo").files[0];
+  const ext = {"application/pdf":"pdf", "image/jpeg":"jpg", "image/png":"png"}[a?.type];
+  if (!ext) return $("msg").textContent = "Escolha um arquivo PDF, JPG ou PNG.";
+  if (a.size > 10e6) return $("msg").textContent = "O arquivo passa de 10 MB.";
+  botao.disabled = true; $("msg").textContent = "Enviando...";
+  const tipo = $("tipoAnexo").value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-");
+  const {error} = await db.storage.from("documentos").upload(`anexos/${id}/${Date.now()}_${tipo}.${ext}`, a, {contentType:a.type});
+  if (error) { botao.disabled = false; return $("msg").textContent = "Não foi possível anexar: " + error.message; }
+  telaAnexos(id);
+}
+async function abrirAnexo(id, nome) {
+  const {data, error} = await db.storage.from("documentos").download(`anexos/${id}/${nome}`);
+  if (error) return alert("Não foi possível baixar: " + error.message);
+  baixar(data, nome.replace(/^\d+_/, ""));
+}
+
+/* Recorte manual da foto que vem dentro da ficha */
+async function paginaComoImagem(arquivo, nome) {
+  const c = document.createElement("canvas");
+  if (nome.toLowerCase().endsWith(".pdf")) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf = await pdfjsLib.getDocument({data:await arquivo.arrayBuffer()}).promise;
+    const pagina = await pdf.getPage(1);
+    const vista = pagina.getViewport({scale:2000 / Math.max(...pagina.view.slice(2))});
+    c.width = vista.width; c.height = vista.height;
+    await pagina.render({canvasContext:c.getContext("2d"), viewport:vista}).promise;
+  } else {
+    const img = await createImageBitmap(arquivo, {imageOrientation:"from-image"});
+    c.width = img.width; c.height = img.height;
+    c.getContext("2d").drawImage(img, 0, 0);
+  }
+  return c;
+}
+async function recortarFoto(id, nome) {
+  tela("<p>Abrindo a ficha...</p>");
+  try {
+    const {data, error} = await db.storage.from("documentos").download(`anexos/${id}/${nome}`);
+    if (error) throw error;
+    const original = await paginaComoImagem(data, nome);
+    tela(`<button class="bt sec" onclick="telaAnexos('${id}')">Voltar</button><h2>Marque a foto</h2>
+      <p>Arraste do canto de cima da foto até o canto de baixo. Depois clique em Salvar.</p>
+      <button class="bt" id="salvarFoto" disabled>Salvar esta foto</button><p class="msg" id="msg"></p>
+      <canvas id="ficha" style="width:100%;border:1px solid #cfd7e4;touch-action:none;cursor:crosshair"></canvas>`);
+    const c = $("ficha"), x = c.getContext("2d");
+    c.width = original.width; c.height = original.height;
+    x.drawImage(original, 0, 0);
+    let ini = null, area = null;
+    const ponto = e => {
+      const r = c.getBoundingClientRect();
+      return [Math.max(0, Math.min(c.width, (e.clientX - r.left) * c.width / r.width)), Math.max(0, Math.min(c.height, (e.clientY - r.top) * c.height / r.height))];
+    };
+    c.onpointerdown = e => { ini = ponto(e); c.setPointerCapture(e.pointerId); };
+    c.onpointermove = e => {
+      if (!ini) return;
+      const [px, py] = ponto(e);
+      area = [Math.min(ini[0], px), Math.min(ini[1], py), Math.abs(px - ini[0]), Math.abs(py - ini[1])];
+      x.drawImage(original, 0, 0);
+      x.strokeStyle = "#e0462f"; x.lineWidth = c.width / 250; x.strokeRect(...area);
+    };
+    c.onpointerup = () => { ini = null; $("salvarFoto").disabled = !area || area[2] < 40 || area[3] < 40; };
+    $("salvarFoto").onclick = async e => {
+      e.target.disabled = true; $("msg").textContent = "Salvando...";
+      const corte = document.createElement("canvas");
+      const k = Math.min(1, 900 / Math.max(area[2], area[3]));
+      corte.width = area[2] * k; corte.height = area[3] * k;
+      corte.getContext("2d").drawImage(original, ...area, 0, 0, corte.width, corte.height);
+      const blob = await new Promise(ok => corte.toBlob(ok, "image/jpeg", .9));
+      const caminho = `${id}.jpg`;
+      let {error} = await db.storage.from("fotos").upload(caminho, blob, {upsert:true, contentType:"image/jpeg"});
+      if (!error) ({error} = await db.from("members").update({photo_url:caminho}).eq("id", id));
+      if (error) { e.target.disabled = false; return $("msg").textContent = "Não foi possível salvar: " + error.message; }
+      documentos("membros", id);
+    };
+  } catch (err) { tela(`<button class="bt sec" onclick="telaAnexos('${id}')">Voltar</button><p class="msg">Não foi possível abrir: ${esc(err.message)}</p>`); }
+}
 
 function telaAcesso(id) {
   const m = lista.find(x => x.id === id);
