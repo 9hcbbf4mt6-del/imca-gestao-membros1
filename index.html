@@ -690,25 +690,75 @@ async function dadosDaFicha(arquivo) {
   pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   const pdf = await pdfjsLib.getDocument({data:await arquivo.arrayBuffer()}).promise;
   const pagina = await pdf.getPage(1);
-  const itens = (await pagina.getTextContent()).items.filter(i => i.str.trim()).map(i => ({t:i.str, x:i.transform[4], y:i.transform[5]}));
+  const itens = (await pagina.getTextContent()).items.filter(i => i.str.trim()).map(i => ({t:i.str, x:i.transform[4], y:i.transform[5], w:i.width}));
   // texto preenchido em campos ou caixas de texto do PDF
   for (const a of await pagina.getAnnotations()) {
     const t = [a.fieldValue, a.contentsObj?.str].find(v => typeof v === "string" && v.trim());
     if (t) itens.push({t, x:a.rect[0], y:a.rect[1]});
   }
+  // texto da linha do rótulo: tudo o que está na mesma altura, da esquerda para a direita
   const linha = rotulo => {
     const r = itens.find(i => rotulo.test(i.t));
     if (!r) return "";
-    return itens.filter(i => Math.abs(i.y - r.y) <= 7).sort((a, b) => a.x - b.x).map(i => i.t).join(" ").replace(/\s+/g, " ");
+    return itens.filter(i => Math.abs(i.y - r.y) <= 11).sort((a, b) => a.x - b.x).map((i, n, v) => {
+      const antes = v[n - 1];
+      // letras soltas (alguns editores gravam uma a uma) são unidas sem espaço
+      return (antes && antes.w !== undefined && i.x - (antes.x + antes.w) < 1.2 ? "" : " ") + i.t;
+    }).join("").replace(/\s+/g, " ").trim();
+  };
+  // o que vem depois do rótulo, até o próximo rótulo
+  const valor = (texto, rotulo, proximo) => {
+    let v = texto.match(new RegExp(rotulo + "\\s*[:?]?(.*)", "i"))?.[1] || "";
+    if (proximo) v = v.split(new RegExp(proximo, "i"))[0];
+    return v.replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+  };
+  const data = texto => {
+    const d = texto.replace(/[\s_]/g, "").match(/(\d{1,2})\D{0,3}(\d{1,2})\D{0,3}((?:19|20)\d{2})/);
+    if (!d) return "";
+    const iso = `${d[3]}-${d[2].padStart(2,"0")}-${d[1].padStart(2,"0")}`, dt = new Date(iso + "T12:00:00Z");
+    return !isNaN(dt) && dt.toISOString().startsWith(iso) ? iso : "";
   };
   const achados = {};
-  const nome = (linha(/nome completo/i).match(/nome completo\s*:?(.*)/i)?.[1] || "").replace(/\bfoto\b/i, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+  const põe = (campo, v) => { if (v && /[\p{L}\d]/u.test(v)) achados[campo] = v; };
+
+  const lNome = linha(/nome\s*completo|^\s*nome\s*:/i);
+  const nome = valor(lNome, "nome(?:\\s*completo)?").replace(/\bfoto\b/i, "").trim();
   if (nome.length > 3) achados.full_name = nome;
-  const trecho = (linha(/data (de )?nascimento/i).match(/nascimento\s*:?(.*?)(CPF|$)/i)?.[1] || "").replace(/[\s_]/g, "");
-  const d = trecho.match(/(\d{1,2})\D{0,3}(\d{1,2})\D{0,3}((?:19|20)\d{2})/);
-  if (d) {
-    const iso = `${d[3]}-${d[2].padStart(2,"0")}-${d[1].padStart(2,"0")}`, data = new Date(iso + "T12:00:00Z");
-    if (!isNaN(data) && data.toISOString().startsWith(iso)) achados.birth_date = iso;
+  const lNasc = linha(/nascimento|^\s*data\s*nasc/i);
+  põe("birth_date", data(valor(lNasc, "nascimento", "CPF")));
+  põe("cpf", valor(lNasc, "CPF\\s*:"));
+  const lTel = linha(/^\s*(celular|telefone)/i);
+  const tel = lTel.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  if (tel.length >= 8 && tel.length <= 11) achados.phone = tel.length >= 10 ? `(${tel.slice(0,2)}) ${tel.slice(2,-4)}-${tel.slice(-4)}` : tel;
+
+  const lNat = linha(/natural\s*do/i);
+  põe("naturalidade", valor(lNat, "estado", "nacionalidade"));
+  põe("nacionalidade", valor(lNat, "nacionalidade"));
+  põe("nome_pai", valor(linha(/^\s*nome(\s*do\s*pai|$)/i) || linha(/pai\s*:/i), "pai"));
+  põe("nome_mae", valor(linha(/m[ãa]e\s*:/i), "m[ãa]e"));
+  põe("nome_conjuge", valor(linha(/c[ôo]njuge/i), "c[ôo]njuge"));
+  põe("data_uniao", data(valor(linha(/uni[ãa]o\s*:/i), "uni[ãa]o\\s*:")));
+  const lProf = linha(/profiss/i);
+  põe("profissao", valor(lProf, "profiss[ãa]o", "escolaridade"));
+  põe("escolaridade", valor(lProf, "escolaridade"));
+  põe("address", valor(linha(/endere[çc]o/i), "endere[çc]o"));
+  const lBairro = linha(/bairro/i);
+  põe("bairro", valor(lBairro, "bairro", "munic[íi]pio"));
+  põe("municipio", valor(lBairro, "munic[íi]pio", "CEP"));
+  põe("cep", valor(lBairro, "CEP"));
+  põe("email", linha(/e-?mail/i).match(/[^\s:]+@[^\s]+\.[a-z]{2,}/i)?.[0]);
+  põe("data_batismo", data(valor(linha(/do\s*batismo\s*:/i), "batismo")));
+  põe("previous_church", valor(linha(/congregava/i), "igreja"));
+  põe("previous_role", valor(linha(/exercia/i), "qual"));
+  if (achados.previous_church) achados.came_from_other_church = true;
+  if (achados.previous_role) achados.had_role = true;
+
+  // estado civil: o "x" pertence à opção escrita imediatamente antes dele
+  const civil = itens.find(i => /estado\s*civil/i.test(i.t));
+  const marca = civil && itens.find(i => /^\s*x\s*$/i.test(i.t) && Math.abs(i.y - civil.y) <= 40);
+  if (marca) {
+    const opcao = itens.filter(i => Math.abs(i.y - marca.y) <= 11 && i.x < marca.x && /solteir|casad|divorciad|vi[úu]v|est[áa]vel|mora/i.test(i.t)).sort((a, b) => b.x - a.x)[0];
+    if (opcao) achados.marital_status = [[/solteir/i,"Solteiro(a)"],[/casad/i,"Casado(a)"],[/divorci/i,"Divorciado(a)"],[/vi[úu]v/i,"Viúvo(a)"],[/est[áa]vel/i,"União estável"],[/mora/i,"Mora junto"]].find(o => o[0].test(opcao.t))[1];
   }
   return achados;
 }
@@ -720,15 +770,16 @@ async function fichasEmLote(arquivos) {
     $("avisoPdf").textContent = `Lendo ficha ${i + 1} de ${arquivos.length}...`;
     let achados = {}, problema = a.size > 10e6 ? "Arquivo passa de 10 MB" : "";
     if (!problema) try { achados = await dadosDaFicha(a); } catch (e) { problema = "Não foi possível abrir o PDF"; }
-    lote.push({a, problema, ...achados});
+    lote.push({a, problema, ...achados, achados});
   }
   tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Conferir fichas (${lote.length})</h2>
     <p>Confira cada linha. Complete o que faltou e desmarque o que não quiser cadastrar.</p>
-    <div class="area"><table><thead><tr><th>Cadastrar</th><th>Arquivo</th><th>Número</th><th>Nome completo</th><th>Nascimento</th><th>Sexo</th><th>Resultado</th></tr></thead><tbody>${lote.map((f, i) => `<tr id="l${i}">
+    <div class="area"><table><thead><tr><th>Cadastrar</th><th>Arquivo</th><th>Número</th><th>Nome completo</th><th>Nascimento</th><th>Telefone</th><th>Sexo</th><th>Resultado</th></tr></thead><tbody>${lote.map((f, i) => `<tr id="l${i}">
       <td><input type="checkbox" class="caixa marcar" ${f.a.size > 10e6 ? "disabled" : "checked"}></td><td><small>${esc(f.a.name)}</small></td>
       <td><input class="num" type="number" min="1" step="1" style="width:6em"></td>
       <td><input class="nome" value="${esc(f.full_name || "")}" style="min-width:14em"></td>
       <td><input class="nasc" type="date" min="1900-01-01" max="2100-12-31" value="${f.birth_date || ""}"></td>
+      <td><input class="tel" type="tel" value="${esc(f.phone || "")}" style="min-width:10em"></td>
       <td><select class="sexo"><option value="">-</option><option>Feminino</option><option>Masculino</option></select></td>
       <td class="res">${esc(f.problema)}</td></tr>`).join("")}</tbody></table></div>
     <button class="bt" onclick="salvarLote(this)">Cadastrar marcados</button><p class="msg" id="msg"></p>`);
@@ -746,8 +797,10 @@ async function salvarLote(botao) {
       if (!nome) { res.textContent = "Falta o nome"; pendentes++; continue; }
       const igual = existentes.find(m => chaveNome(m.full_name) === chaveNome(nome) && (!m.birth_date || !v(".nasc") || m.birth_date === v(".nasc")));
       if (igual) { res.textContent = "Já cadastrado, não foi repetido"; marca.checked = false; continue; }
-      const dados = {full_name:nome, status:"ativo", cargo:"Membro"};
+      const dados = {...f.achados, full_name:nome, status:"ativo", cargo:"Membro"};
+      delete dados.birth_date; delete dados.phone;
       if (v(".nasc")) dados.birth_date = v(".nasc");
+      if (v(".tel")) dados.phone = v(".tel");
       if (v(".num")) dados.numero = v(".num");
       if (v(".sexo")) dados.sexo = v(".sexo");
       const {data: salvo, error} = await db.from("members").insert(dados).select().single();
@@ -771,8 +824,8 @@ async function fichaPdf(input) {
   try {
     const achados = await dadosDaFicha(a);
     editar("membros", null, achados, a);
-    const faltou = [!achados.full_name && "o nome", !achados.birth_date && "a data de nascimento"].filter(Boolean);
-    $("msg").textContent = faltou.length ? `Não consegui ler ${faltou.join(" e ")}. Digite olhando a ficha. A ficha será anexada ao salvar.` : "Confira o nome e a data com a ficha. Ela será anexada ao salvar.";
+    const faltou = [!achados.full_name && "o nome", !achados.birth_date && "a data de nascimento", !achados.phone && "o telefone"].filter(Boolean);
+    $("msg").textContent = faltou.length ? `Não consegui ler ${faltou.join(", ")}. Digite olhando a ficha. A ficha será anexada ao salvar.` : "Confira todos os dados com a ficha. Ela será anexada ao salvar.";
   } catch (e) { aviso.textContent = "Não foi possível abrir o PDF: " + e.message; }
 }
 
