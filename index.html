@@ -30,6 +30,7 @@ button{font:inherit;cursor:pointer}
 :focus-visible{outline:3px solid #c49a42;outline-offset:2px}
 .bt{background:#10294b;color:#fff;border:1px solid #10294b;border-radius:10px;padding:10px 18px;margin:4px 6px 4px 0;font-weight:600}
 .bt.sec{background:#fff;color:#10294b;border-color:#cfd7e4}
+input[type=checkbox].caixa{display:inline-block;width:20px;height:20px;margin:0 8px 0 0;vertical-align:middle}
 input,select,textarea{display:block;width:100%;font:inherit;font-weight:400;padding:11px 12px;margin:5px 0 14px;border:1px solid #cfd7e4;border-radius:10px;background:#fff}
 label{display:block;font-size:14px;font-weight:600;color:#10294b}
 #f{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:16px;align-items:start}
@@ -249,19 +250,31 @@ const fone = t => {
 const chaveEnvio = (id, assunto) => `wa:${hoje()}:${assunto}:${id}`;
 const jaAberto = k => { try { return !!localStorage.getItem(k); } catch { return false; } };
 
-function linhaEnvio(m, assunto, extra = "") {
-  const k = chaveEnvio(m.id, assunto);
-  return `<tr><td>${extra}${esc(m.full_name)}</td><td>${fone(m.phone)
-    ? `<button class="bt" data-id="${m.id}" onclick="enviarWhats(this,'${m.id}','${esc(assunto)}')">${jaAberto(k) ? "✅ Aberto hoje" : "Abrir WhatsApp"}</button>`
-    : "Sem telefone válido"}</td></tr>`;
-}
 let envio = [];
-function enviarWhats(botao, id, assunto) {
+const marcados = () => [...document.querySelectorAll(".sel:checked")].map(c => c.value);
+function contarSel(assunto) {
+  const ids = marcados(), falta = ids.filter(i => !jaAberto(chaveEnvio(i, assunto)));
+  const botao = $("btProximo");
+  botao.disabled = !falta.length;
+  botao.textContent = !ids.length ? "Selecione os membros" : falta.length ? `Abrir próximo no WhatsApp (faltam ${falta.length} de ${ids.length})` : "Todos os selecionados foram abertos";
+}
+function marcarTodos(sim) {
+  document.querySelectorAll(".sel").forEach(c => c.checked = sim);
+  contarSel($("btProximo").dataset.assunto);
+}
+function enviarProximo(assunto) {
+  const id = marcados().find(i => !jaAberto(chaveEnvio(i, assunto)));
+  if (!id) return;
   const m = envio.find(x => x.id === id);
-  const texto = $("textoWhats").value.replaceAll("{nome}", m.full_name.trim().split(/\s+/)[0]);
-  window.open(`https://wa.me/${fone(m.phone)}?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
+  window.open(`https://wa.me/${fone(m.phone)}?text=${encodeURIComponent(personalizar($("textoWhats").value, m.full_name))}`, "_blank", "noopener");
   try { localStorage.setItem(chaveEnvio(id, assunto), "1"); } catch {}
-  botao.textContent = "✅ Aberto hoje";
+  $("st_" + id).textContent = "✅ Aberto hoje";
+  contarSel(assunto);
+}
+async function copiarAviso(botao) {
+  const texto = $("textoWhats").value.replace(/,?\s*\{nome\}/g, "");
+  try { await navigator.clipboard.writeText(texto); botao.textContent = "Mensagem copiada"; }
+  catch { alert("Não foi possível copiar. Selecione o texto e copie."); }
 }
 const ativos = async () => (await todos("members","full_name")).filter(m => String(m.status || "").toLowerCase() === "ativo");
 
@@ -276,7 +289,11 @@ async function avisar(k, id) {
     tela(`<button class="bt sec" onclick="abrir('${k}')">Voltar</button><h2>Enviar aviso</h2>
       <label>Mensagem ({nome} vira o primeiro nome)<textarea id="textoWhats" rows="8">${esc(`Olá, {nome}!\n\n${detalhe}\n\n${ASSINATURA}`)}</textarea></label>
       <p>Envie somente a quem concordou em receber mensagens da igreja.</p>
-      <div class="area"><table>${envio.map(m => linhaEnvio(m, id)).join("") || "<tr><td>Nenhum membro ativo.</td></tr>"}</table></div>`);
+      <label><input type="checkbox" id="todosSel" class="caixa" onchange="marcarTodos(this.checked)"> Selecionar todos</label>
+      <button class="bt" id="btProximo" data-assunto="${id}" onclick="enviarProximo('${id}')" disabled>Selecione os membros</button>
+      <button class="bt sec" onclick="copiarAviso(this)">Copiar mensagem</button>
+      <div class="area"><table>${envio.map(m => `<tr><td>${fone(m.phone) ? `<label><input type="checkbox" class="caixa sel" value="${m.id}" onchange="contarSel('${id}')"> ${esc(m.full_name)}</label>` : esc(m.full_name)}</td>
+        <td id="st_${m.id}">${!fone(m.phone) ? "Sem telefone válido" : jaAberto(chaveEnvio(m.id, id)) ? "✅ Aberto hoje" : ""}</td></tr>`).join("") || "<tr><td>Nenhum membro ativo.</td></tr>"}</table></div>`);
   } catch (e) { falha(e); }
 }
 
