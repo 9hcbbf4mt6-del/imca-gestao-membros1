@@ -2338,7 +2338,8 @@ window.abrirModulo = async function (chave) {
   if (!usuarioAtual) return;
   await carregarPerfil();
   if (!podeAcessarIMCA(chave)) {
-    alert("Seu perfil não possui permissão para acessar este módulo.");
+    const r = await db.from("profiles").select("role, active").eq("id", usuarioAtual.id);
+alert("Conta: " + usuarioAtual.email + "\nPerfil: " + JSON.stringify(r.data) + "\nErro: " + (r.error ? r.error.message : "nenhum"));
     return;
   }
   moduloAtual = chave;
