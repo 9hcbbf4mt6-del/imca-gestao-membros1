@@ -23,11 +23,11 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;pa
 header b{display:block;font-size:16px}header small{color:#cfd9e8}
 main{max-width:1032px;margin:auto;padding:20px 16px 100px}
 h2{color:#10294b;font-size:22px;margin:8px 0 16px}h3{color:#5b6b85;font-size:15px;margin:28px 0 10px}
-.principais{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
-.principais button{flex:1 1 170px;background:#fff;border:1px solid #e3e8f0;border-top:4px solid #c49a42;border-radius:16px;padding:20px 8px 12px;color:#10294b;font-weight:700;font-size:15px}
+.principais{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:1fr;gap:12px}
+.principais button{display:flex;flex-direction:column;align-items:center;min-width:0;background:#fff;border:1px solid #e3e8f0;border-top:4px solid #c49a42;border-radius:16px;padding:20px 8px 12px;color:#10294b;font-weight:700;font-size:15px}
 .principais button:hover{background:#f7f9fc}
 .principais span{display:block;font-size:56px;line-height:1.2;margin-bottom:8px}
-.principais em{display:block;font-style:normal;font-size:20px;min-height:29px;margin-top:4px}
+.principais em{display:block;font-style:normal;font-size:20px;min-height:29px;margin-top:auto}
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:14px 8px}
 .mod{background:none;border:0;border-radius:12px;padding:8px 4px;color:#24324a;font-size:13px}
 .mod:hover{background:#f4f6fa}
@@ -57,7 +57,7 @@ nav span{display:block;font-size:22px}
 .cal div{border:1px solid #e3e8f0;border-radius:8px;min-height:52px;padding:4px 2px}.cal .atual{border:2px solid #c49a42;background:#fff8e8}
 .cal em{display:block;font-style:normal;font-size:11px;background:#e8efff;border-radius:4px;margin-top:2px;overflow:hidden;white-space:nowrap}
 [hidden]{display:none!important}
-@media(max-width:520px){.principais button{flex-basis:40%}}
+@media(max-width:900px){.principais{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:520px){.principais{gap:8px}.principais button{font-size:12px;padding:14px 4px 8px}.principais span{font-size:40px}}
 .selo{height:48px;border-radius:8px;background:#000;padding:4px;box-sizing:content-box}
 .logocheia{display:block;width:100%;box-sizing:border-box;padding:10px;background:#000;border-radius:10px;margin-bottom:8px}
 label.opcao{display:flex;align-items:center;gap:8px}
