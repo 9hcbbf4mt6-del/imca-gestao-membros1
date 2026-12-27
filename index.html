@@ -135,7 +135,7 @@ const M = {
   comunicados: ["📢","Comunicados","comunicados","criado_em",[["titulo","Título","text",1],["mensagem","Mensagem","area",1],["data_publicacao","Data de publicação","date"],["ativo","Ativo? (Não = arquivado)",SN]]],
   devocionais: ["📖","Devocionais","devocionais","data_publicacao",[["titulo","Título","text",1],["versiculo","Versículo bíblico","text"],["conteudo","Mensagem e reflexão","area",1],["data_publicacao","Data","date"],["ativo","Ativo?",SN]]]
 };
-const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas"], painel:["📈","Crescimento"]};
+const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas"], painel:["📈","Crescimento"], historico:["📜","Histórico de alterações"]};
 const SECRETARIA = ["apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados","fichas"];
 const pode = k => perfil !== "secretaria" || SECRETARIA.includes(k);
 const podeEditar = k => perfil !== "pastor" || ["visitas","familias","oracao"].includes(k);
@@ -163,6 +163,7 @@ async function entrou() {
   if (!perfil) return tela(`<p>${error ? esc(error.message) : "Esta conta não tem acesso da equipe."}</p>`);
   $("menu").hidden = false;
   await prepararCultos().catch(() => {});
+  await prepararAgenda().catch(e => console.warn(e));
   inicio();
 }
 
@@ -171,7 +172,7 @@ const GRUPOS = [
   ["Cultos e agenda", "#fff3dc", ["cultos","frequencia","agenda","ministerios"]],
   ["Cuidado pastoral", "#fde8ec", ["visitantes","visitas","familias","oracao"]],
   ["Comunicação", "#e3f6ee", ["comunicados","devocionais"]],
-  ["Administração", "#f0eafd", ["movimentacao","painel","relatorios","modelos","backup"]]
+  ["Administração", "#f0eafd", ["movimentacao","painel","relatorios","historico","modelos","backup"]]
 ];
 
 async function inicio() {
@@ -207,6 +208,7 @@ async function abrir(k) {
     if (k === "frequencia") return await telaFrequencia();
     if (k === "agenda") return await telaAgenda();
     if (k === "painel") return await painelCrescimento();
+    if (k === "historico") return await telaHistorico();
     if (k === "aniversarios") return await aniversarios();
     if (k === "relatorios") return await relatorios();
     if (k === "backup") return await telaBackup();
@@ -512,7 +514,7 @@ async function relatorios(de, ate) {
 async function backup() {
   try {
     const dados = {};
-    const tabelas = new Set([...Object.values(M).map(m => m[2]), "membros", "profiles", "retornos_visitantes", "familia_membros", "familia_atendimentos", "oracao_historico", "documentos_emitidos", "envios_aniversario", "ministries", "ministry_members"]);
+    const tabelas = new Set([...Object.values(M).map(m => m[2]), "membros", "profiles", "retornos_visitantes", "familia_membros", "familia_atendimentos", "oracao_historico", "documentos_emitidos", "envios_aniversario", "agenda_series", "historico_alteracoes", "ministries", "ministry_members"]);
     for (const t of tabelas) { if (perfil === "secretaria") break; try { dados[t] = await todos(t); } catch (e) { if (e.code !== "PGRST205") throw e; } }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], {type:"application/json"}));
@@ -979,6 +981,8 @@ async function telaAgenda(passo, anual) {
   if (passo === undefined && anual === undefined) { agendaMes = new Date(hoje().slice(0,7) + "-01T12:00:00"); agendaAno = false; }
   if (anual !== undefined) agendaAno = anual;
   if (passo) agendaAno ? agendaMes.setFullYear(agendaMes.getFullYear() + passo) : agendaMes.setMonth(agendaMes.getMonth() + passo);
+  const limiteVisto = agendaAno ? `${agendaMes.getFullYear()}-12-31` : isoDia(new Date(agendaMes.getFullYear(), agendaMes.getMonth() + 1, 0));
+  await gerarAgenda(limiteVisto);
   lista = await todos("agenda","inicio");
   const chave = agendaMes.toLocaleDateString("en-CA").slice(0, agendaAno ? 4 : 7);
   const eventos = lista.filter(e => diaEvento(e).startsWith(chave)).sort((a, b) => a.inicio.localeCompare(b.inicio));
@@ -994,8 +998,9 @@ async function telaAgenda(passo, anual) {
     grade = `<div class="calendario">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(x => `<em>${x}</em>`).join("")}${celulas.join("")}</div>`;
   }
   const cartao = e => `<tr><td class="${e.ativo === false ? "cancelado" : ""}"><b>${esc(e.titulo)}</b><br>${esc(mostra(e.inicio,"datetime-local"))}${e.local ? " • " + esc(e.local) : ""}${e.responsavel ? "<br>Responsável: " + esc(e.responsavel) : ""}${e.descricao ? "<br>" + esc(e.descricao) : ""}${e.ativo === false ? "<br>CANCELADO" : ""}</td>
-    <td><button class="bt sec" onclick="editar('agenda','${e.id}')">${podeEditar("agenda") ? "Editar" : "Ver"}</button>${e.ativo === false ? "" : `<button class="bt" onclick="avisar('agenda','${e.id}')">WhatsApp</button>`}${podeEditar("agenda") ? `<button class="bt sec" onclick="cancelarEvento('${e.id}',${e.ativo === false})">${e.ativo === false ? "Reativar" : "Cancelar evento"}</button>` : ""}</td></tr>`;
+    <td><button class="bt sec" onclick="editar('agenda','${e.id}')">${podeEditar("agenda") ? (e.serie_id ? "Editar só este" : "Editar") : "Ver"}</button>${e.serie_id && podeEditar("agenda") ? `<button class="bt sec" onclick="editarSerie('${e.serie_id}','${e.data_serie}')">Editar este e os próximos</button>` : ""}${e.ativo === false ? "" : `<button class="bt" onclick="avisar('agenda','${e.id}')">WhatsApp</button>`}${podeEditar("agenda") ? `<button class="bt sec" onclick="cancelarEvento('${e.id}',${e.ativo === false})">${e.ativo === false ? "Reativar" : "Cancelar evento"}</button>` : ""}</td></tr>`;
   tela(`${voltar}<h2>Agenda</h2>${podeEditar("agenda") ? `<button class="bt" onclick="editar('agenda')">Novo evento</button>` : ""}
+    ${temSeries ? `<button class="bt sec" onclick="telaSeries().catch(falha)">🔁 Programações fixas</button>` : ""}
     <button class="bt sec" onclick="telaAgenda(0, ${!agendaAno}).catch(falha)">Ver ${agendaAno ? "o mês" : "o ano"}</button>
     <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
     <p><button class="bt sec" onclick="telaAgenda(-1).catch(falha)">◀</button> <b>${titulo}</b> <button class="bt sec" onclick="telaAgenda(1).catch(falha)">▶</button></p>
@@ -1017,6 +1022,120 @@ async function painelAgenda() {
     const lst = eventos.filter(e => e.ativo !== false && diaEvento(e) >= hoje() && diaEvento(e) <= ate).sort((a, b) => a.inicio.localeCompare(b.inicio));
     if (lst.length) area.innerHTML = `<h3>📅 Programação dos próximos 7 dias</h3>${lst.map(e => `<p><b>${esc(e.titulo)}</b> • ${esc(mostra(e.inicio,"datetime-local"))}${e.local ? " • " + esc(e.local) : ""}</p>`).join("")}`;
   } catch {}
+}
+/* ===== Programações fixas (repetição semanal, mensal e anual) ===== */
+let temSeries = false, series = [];
+const DIAS = ["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
+const SEMANAS = [[1,"Primeiro"],[2,"Segundo"],[3,"Terceiro"],[4,"Quarto"],[-1,"Último"]];
+const isoDia = d => d.toLocaleDateString("en-CA");
+function datasDaSerie(se, ate) {
+  const datas = [], fim = se.data_fim && se.data_fim < ate ? se.data_fim : ate;
+  const [, mesIni, diaIni] = se.data_inicio.split("-").map(Number);
+  for (let d = new Date(se.data_inicio + "T12:00:00"); isoDia(d) <= fim; d.setDate(d.getDate() + 1)) {
+    if (se.frequencia === "anual") { if (d.getMonth() + 1 === mesIni && d.getDate() === diaIni) datas.push(isoDia(d)); continue; }
+    if (d.getDay() !== se.dia_semana) continue;
+    if (se.frequencia === "mensal") {
+      const ultimo = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      if (se.semana_do_mes === -1 ? d.getDate() + 7 <= ultimo : Math.ceil(d.getDate() / 7) !== se.semana_do_mes) continue;
+    }
+    datas.push(isoDia(d));
+  }
+  return datas;
+}
+const linhaDaSerie = (se, data) => ({serie_id:se.id, data_serie:data, titulo:se.titulo, inicio:new Date(`${data}T${se.horario.slice(0,5)}`).toISOString(), local:se.local, responsavel:se.responsavel, descricao:se.descricao});
+const quando = se => se.frequencia === "semanal" ? `Toda semana: ${DIAS[se.dia_semana]}` : se.frequencia === "mensal" ? `Todo mês: ${SEMANAS.find(x => x[0] === se.semana_do_mes)?.[1]} ${DIAS[se.dia_semana].toLowerCase()}` : `Todo ano em ${se.data_inicio.slice(5).split("-").reverse().join("/")}`;
+/* Cria no calendário o que ainda falta. O banco impede repetir a mesma data da mesma sequência. */
+async function gerarAgenda(ate) {
+  if (!temSeries) return;
+  series = await todos("agenda_series","titulo");
+  if (!podeEditar("agenda")) return;
+  const limite = new Date(); limite.setFullYear(limite.getFullYear() + 1);
+  const max = new Date(); max.setFullYear(max.getFullYear() + 3);
+  let fim = ate && ate > isoDia(limite) ? ate : isoDia(limite);
+  if (fim > isoDia(max)) fim = isoDia(max);
+  const ocupado = new Set(), datas = new Map(series.map(se => [se.id, datasDaSerie(se, fim).filter(d => d >= hoje())]));
+  for (const se of series.filter(x => x.substitui)) for (const d of datas.get(se.id)) ocupado.add(d + " " + se.horario.slice(0,5));
+  const existentes = await todos("agenda","inicio");
+  const tem = new Set(existentes.filter(e => e.serie_id).map(e => e.serie_id + " " + e.data_serie));
+  const novas = [], sobram = [];
+  for (const se of series) for (const d of datas.get(se.id)) {
+    const coberta = se.frequencia === "semanal" && !se.substitui && ocupado.has(d + " " + se.horario.slice(0,5));
+    if (coberta) sobram.push(...existentes.filter(e => e.serie_id === se.id && e.data_serie === d).map(e => e.id));
+    else if (!tem.has(se.id + " " + d)) novas.push(linhaDaSerie(se, d));
+  }
+  if (sobram.length) { const r = await db.from("agenda").delete().in("id", sobram); if (r.error) throw r.error; }
+  if (novas.length) { const r = await db.from("agenda").upsert(novas, {onConflict:"serie_id,data_serie", ignoreDuplicates:true}); if (r.error) throw r.error; }
+}
+async function prepararAgenda() {
+  const {error} = await db.from("agenda_series").select("id").limit(1);
+  temSeries = !error;
+  await gerarAgenda();
+}
+async function telaSeries() {
+  tela("<p>Carregando...</p>");
+  series = await todos("agenda_series","titulo");
+  const vivas = series.filter(se => !se.data_fim || se.data_fim >= hoje()).sort((a, b) => a.dia_semana - b.dia_semana || a.horario.localeCompare(b.horario));
+  const edita = podeEditar("agenda");
+  tela(`<button class="bt sec" onclick="telaAgenda().catch(falha)">Voltar</button><h2>Programações fixas</h2>${edita ? `<button class="bt" onclick="editarSerie()">Nova programação</button>` : ""}
+    <div class="area"><table><tbody>${vivas.map(se => `<tr><td><b>${esc(se.titulo)}</b><br>${quando(se)} às ${se.horario.slice(0,5)}${se.descricao ? "<br>" + esc(se.descricao) : ""}</td><td>${edita ? `<button class="bt sec" onclick="editarSerie('${se.id}')">Editar</button><button class="bt sec" onclick="encerrarSerie('${se.id}').catch(falha)">Encerrar</button>` : ""}</td></tr>`).join("") || "<tr><td>Nenhuma programação fixa.</td></tr>"}</tbody></table></div>`);
+}
+function editarSerie(id, desde) {
+  const se = series.find(x => x.id === id), v = se || {frequencia:"semanal", dia_semana:0, semana_do_mes:3, horario:"19:30", data_inicio:hoje()};
+  const de = desde && desde > hoje() ? desde : hoje();
+  const op = (lista, atual) => lista.map(([val, t]) => `<option value="${val}" ${String(val) === String(atual) ? "selected" : ""}>${t}</option>`).join("");
+  tela(`<h2>${se ? "Editar sequência" : "Nova programação"}</h2><form id="fsr">
+    <label>Título<input name="titulo" required value="${esc(v.titulo)}"></label>
+    <label>Repetição<select name="frequencia">${op([["semanal","Semanal"],["mensal","Mensal"],["anual","Anual"]], v.frequencia)}</select></label>
+    <label>Dia da semana (semanal e mensal)<select name="dia_semana">${op(DIAS.map((d, i) => [i, d]), v.dia_semana)}</select></label>
+    <label>Qual semana do mês (só mensal)<select name="semana_do_mes">${op(SEMANAS, v.semana_do_mes || 3)}</select></label>
+    <label>Horário<input type="time" name="horario" required value="${String(v.horario).slice(0,5)}"></label>
+    <label>${se ? "Alterar a partir de" : "Começa em (na anual, é a data do evento)"}<input type="date" name="desde" required min="${se ? hoje() : "1900-01-01"}" value="${se ? de : v.data_inicio}"></label>
+    <label>Local<input name="local" value="${esc(v.local)}"></label>
+    <label>Responsável<input name="responsavel" value="${esc(v.responsavel)}"></label>
+    <label>Descrição<textarea name="descricao" rows="3">${esc(v.descricao)}</textarea></label>
+    <label><input type="checkbox" class="caixa" name="substitui" ${v.substitui ? "checked" : ""}> Substitui a programação semanal do mesmo dia e horário</label>
+    <button class="bt">Salvar</button><button type="button" class="bt sec" onclick="telaSeries().catch(falha)">Cancelar</button><p class="msg" id="msg"></p></form>`);
+  $("fsr").onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target.elements, botao = e.target.querySelector(".bt");
+    const dados = {titulo:f.titulo.value.trim(), frequencia:f.frequencia.value, dia_semana:+f.dia_semana.value, semana_do_mes:f.frequencia.value === "mensal" ? +f.semana_do_mes.value : null, horario:f.horario.value, local:f.local.value.trim() || null, responsavel:f.responsavel.value.trim() || null, descricao:f.descricao.value.trim() || null, substitui:f.substitui.checked};
+    botao.disabled = true;
+    try { await salvarSerie(se, dados, f.desde.value); await gerarAgenda(); await telaSeries(); }
+    catch (err) { botao.disabled = false; $("msg").textContent = "Não foi possível salvar: " + err.message; }
+  };
+}
+const ok = r => { if (r.error) throw r.error; return r; };
+async function salvarSerie(se, dados, desde) {
+  if (!se) return ok(await db.from("agenda_series").insert({...dados, data_inicio:desde}));
+  const mudouDia = dados.frequencia !== se.frequencia || (dados.frequencia !== "anual" && dados.dia_semana !== se.dia_semana) || (dados.frequencia === "mensal" && dados.semana_do_mes !== se.semana_do_mes);
+  if (mudouDia) {
+    /* muda as datas: cria a nova sequência e encerra a antiga */
+    ok(await db.from("agenda_series").insert({...dados, data_inicio:desde}));
+    return await fecharSerie(se, desde);
+  }
+  ok(await db.from("agenda_series").update(dados).eq("id", se.id));
+  const futuras = (await todos("agenda","inicio")).filter(x => x.serie_id === se.id && x.data_serie >= desde);
+  if (futuras.length) ok(await db.from("agenda").upsert(futuras.map(x => linhaDaSerie({...se, ...dados}, x.data_serie)), {onConflict:"serie_id,data_serie"}));
+}
+async function fecharSerie(se, desde) {
+  const vespera = new Date(desde + "T12:00:00"); vespera.setDate(vespera.getDate() - 1);
+  ok(await db.from("agenda_series").update({data_fim:isoDia(vespera)}).eq("id", se.id));
+  ok(await db.from("agenda").delete().eq("serie_id", se.id).gte("data_serie", desde));
+}
+async function encerrarSerie(id) {
+  const se = series.find(x => x.id === id);
+  if (!confirm(`Encerrar "${se.titulo}"? As datas de hoje em diante saem do calendário. As anteriores continuam guardadas.`)) return;
+  await fecharSerie(se, hoje());
+  await gerarAgenda();
+  telaSeries();
+}
+async function telaHistorico() {
+  const {data, error} = await db.from("historico_alteracoes").select("*").order("id", {ascending:false}).limit(500);
+  if (error) return falha(error);
+  const nomes = {members:"Membro", novos_convertidos:"Novo convertido", batismos:"Batismo", apresentacoes_bebes:"Apresentação de bebê", visitantes:"Visitante", retornos_visitantes:"Retorno de visitante", cultos:"Culto", frequencia:"Frequência", agenda:"Agenda", agenda_series:"Programação fixa", ministerios:"Ministério", visitas_pastorais:"Visita pastoral", acompanhamento_familiar:"Família", familia_membros:"Pessoa da família", familia_atendimentos:"Atendimento à família", pedidos_oracao:"Pedido de oração", oracao_historico:"Acompanhamento de oração", comunicados:"Comunicado", devocionais:"Devocional", movimentacao_membros:"Movimentação", documentos_emitidos:"Documento"};
+  tela(`${voltar}<h2>Histórico de alterações</h2><p>Os 500 registros mais recentes.</p>
+    <input placeholder="Pesquisar por nome ou quem alterou" oninput="const q=chaveNome(this.value);document.querySelectorAll('#hist tr').forEach(l=>l.style.display=chaveNome(l.textContent).includes(q)?'':'none')">
+    <div class="area"><table><tbody id="hist">${data.map(h => `<tr><td><b>${esc(h.quem_nome)}</b> ${h.acao}: ${esc(nomes[h.tabela] || h.tabela)}${h.registro ? " – " + esc(h.registro) : ""}<br><small>${new Date(h.quando).toLocaleString("pt-BR")}${h.campos ? " • campos: " + esc(h.campos) : ""}</small></td></tr>`).join("") || "<tr><td>Nenhuma alteração registrada ainda.</td></tr>"}</tbody></table></div>`);
 }
 function contarPresenca() {
   const n = col => document.querySelectorAll(`.presenca[data-col=${col}]:checked`).length;
@@ -1484,7 +1603,7 @@ async function areaMembro() {
   const [docs, avisos, agenda, devos] = await Promise.all([
     db.storage.from("documentos").list(m.id),
     db.from("comunicados").select("*").order("criado_em", {ascending:false}).limit(20),
-    db.from("agenda").select("*").gte("inicio", new Date(hoje() + "T00:00:00").toISOString()).order("inicio").limit(20),
+    db.from("agenda").select("*").gte("inicio", new Date(hoje() + "T00:00:00").toISOString()).order("inicio").limit(30),
     db.from("devocionais").select("*").order("data_publicacao", {ascending:false}).limit(5)
   ]);
   const nomes = {"carteirinha.png":"Carteirinha (PNG)", "membro.pdf":"Certificado de membro (PDF)", "batismo.pdf":"Certificado de batismo (PDF)"};
@@ -1495,7 +1614,7 @@ async function areaMembro() {
     <h3>Meus documentos</h3><div id="carteira"></div>
     ${meus.map(a => `<button class="bt" onclick="baixarMeu('${m.id}','${a.name}')">Baixar ${nomes[a.name]}</button>`).join("") || "<p>Seus documentos ainda não foram publicados. Procure a Secretaria.</p>"}
     <h3>Comunicados</h3>${(avisos.data || []).map(c => `<div class="niver"><div style="white-space:pre-line"><b>${esc(c.titulo)}</b>\n${esc(c.mensagem)}</div></div>`).join("") || "<p>Nenhum comunicado.</p>"}
-    <h3>Próximos eventos</h3>${(agenda.data || []).map(a => `<div class="niver"><div style="white-space:pre-line"><b>${esc(a.titulo)}</b>\n📅 ${esc(mostra(a.inicio,"datetime-local"))}${a.local ? "\n📍 " + esc(a.local) : ""}${a.descricao ? "\n" + esc(a.descricao) : ""}</div></div>`).join("") || "<p>Nenhum evento agendado.</p>"}
+    <h3>Próximos eventos</h3>${(agenda.data || []).map(a => `<div class="niver"><div style="white-space:pre-line">${new Date(a.inicio).toLocaleDateString("en-CA") === hoje() ? "🔔 HOJE\n" : ""}<b>${esc(a.titulo)}</b>\n📅 ${esc(mostra(a.inicio,"datetime-local"))}${a.local ? "\n📍 " + esc(a.local) : ""}${a.descricao ? "\n" + esc(a.descricao) : ""}</div></div>`).join("") || "<p>Nenhum evento agendado.</p>"}
     <h3>Devocionais</h3>${(devos.data || []).map(d => `<div class="niver"><div style="white-space:pre-line"><b>${esc(d.titulo)}</b>${d.data_publicacao ? " · " + esc(mostra(d.data_publicacao,"date")) : ""}${d.versiculo ? "\n<i>" + esc(d.versiculo) + "</i>" : ""}\n${esc(d.conteudo)}</div></div>`).join("") || "<p>Nenhum devocional publicado.</p>"}
     <h3>Pedido de oração</h3><form id="fo">
       <label>Escreva o seu pedido<textarea name="pedido" rows="4" maxlength="1000" required></textarea></label>
