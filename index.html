@@ -1,48 +1,66 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IMCA | Gestão de Membros</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f5f6f8;color:#243047;font-family:Arial,sans-serif}
-header{background:#142b4a;color:white;padding:22px 18px}
+body{margin:0;background:#f5f7fa;color:#243047;font-family:Arial,sans-serif}
+header{background:#142b4a;color:white;padding:20px}
 header h1{font-size:22px;margin:0}
 header p{color:#e5c36a;margin:7px 0 0}
-main{max-width:1000px;margin:auto;padding:17px}
+main{max-width:1100px;margin:auto;padding:15px}
 h2{font-size:20px}
-button{border:0;border-radius:9px;padding:12px 15px;font-weight:bold;cursor:pointer}
+button{border:0;border-radius:9px;padding:11px 14px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
 .primary{background:#17395e;color:white}
 .secondary{background:#e8edf3;color:#243047}
 .danger{background:#fce8e8;color:#a12626}
 .gold{background:#e5c36a;color:#142b4a}
-.card{background:white;border:1px solid #e3e5e9;border-radius:13px;padding:20px 9px;text-align:center;color:#243047;min-height:100px}
-.card span{font-size:28px}
-.card h3{font-size:14px;margin:9px 0 0}
+.card{background:white;border:1px solid #e1e5eb;border-radius:14px;padding:15px 8px;text-align:center;color:#243047;min-height:125px}
+.card h3{font-size:14px;margin:9px 0 5px}
+.card .count{font-size:13px;color:#687386}
+.icon{width:49px;height:49px;border-radius:15px;margin:auto;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:bold}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
-.panel{background:white;border-radius:13px;padding:17px;margin:15px 0}
+.main-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.panel{background:white;border-radius:13px;padding:17px;margin:14px 0;border:1px solid #e5e8ed}
 input,select,textarea{display:block;width:100%;padding:12px;border:1px solid #d8dce3;border-radius:8px;margin:6px 0 14px;font-size:15px;background:white;color:#243047}
 textarea{min-height:85px}
 label{font-size:13px;font-weight:bold}
 .record{background:white;border:1px solid #e2e5e9;border-radius:10px;padding:13px;margin:10px 0;overflow-wrap:anywhere}
 .record strong{display:block;margin-bottom:8px}
 .muted{color:#687386;font-size:13px}
-.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.actions,.toolbar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .actions button{font-size:12px;padding:9px}
 .hidden{display:none!important}
-.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.toolbar button{margin:3px 0}
-#mensagem{padding:10px;border-radius:8px;background:#edf1f6;margin:10px 0;font-size:13px}
 .statgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .stat{padding:15px;background:#f0f3f7;border-radius:10px}
 .stat b{font-size:23px;display:block;color:#17395e;margin-top:5px}
+.section-title{font-size:16px;margin:22px 0 10px}
+#mensagem{padding:10px;border-radius:8px;background:#edf1f6;margin:10px 0;font-size:13px}
+.checkrow{display:flex;gap:10px;align-items:center;padding:10px;border-bottom:1px solid #eee}
+.checkrow input{width:auto;margin:0}
 footer{text-align:center;color:#687386;padding:25px;font-size:12px}
-@media(min-width:650px){.grid{grid-template-columns:repeat(3,1fr)}.statgrid{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:650px){
+.grid{grid-template-columns:repeat(3,1fr)}
+.main-grid{grid-template-columns:repeat(4,1fr)}
+.statgrid{grid-template-columns:repeat(4,1fr)}
+}
+@media print{
+header,.no-print,button{display:none!important}
+body{background:white}
+main{max-width:none;padding:0}
+.panel{border:0}
+}
 </style>
 </head>
+
 <body>
 <header>
 <h1>IMCA | Gestão de Membros</h1>
@@ -50,6 +68,7 @@ footer{text-align:center;color:#687386;padding:25px;font-size:12px}
 </header>
 
 <main>
+
 <section id="login" class="panel">
 <h2>Bem-vindo ao sistema IMCA</h2>
 <p class="muted">Entre com seu e-mail e senha autorizados.</p>
@@ -69,13 +88,17 @@ footer{text-align:center;color:#687386;padding:25px;font-size:12px}
 </div>
 <p id="status" class="muted">Sistema IMCA</p>
 </div>
-<h2>Módulos da igreja</h2>
-<div id="menu" class="grid"></div>
+
+<h2>Módulos principais</h2>
+<div id="menuPrincipal" class="main-grid"></div>
+
+<h2 class="section-title">Outros módulos</h2>
+<div id="menuSecundario" class="grid"></div>
 </section>
 
 <section id="modulo" class="hidden">
 <div class="panel">
-<div class="toolbar">
+<div class="toolbar no-print">
 <button class="secondary" onclick="voltar()">← Início</button>
 <button class="secondary" onclick="carregar()">Atualizar</button>
 </div>
@@ -87,15 +110,41 @@ footer{text-align:center;color:#687386;padding:25px;font-size:12px}
 
 <section id="relatorios" class="hidden">
 <div class="panel">
-<button class="secondary" onclick="voltar()">← Início</button>
+<button class="secondary no-print" onclick="voltar()">← Início</button>
 <h2>Relatórios da IMCA</h2>
-<p class="muted">Resumo dos registros armazenados no sistema.</p>
+<p class="muted">Quantidade de registros armazenados no sistema.</p>
 <div id="resumo" class="statgrid"></div>
-<button class="primary" onclick="window.print()">Imprimir relatório</button>
+<button class="primary no-print" onclick="window.print()">Imprimir relatório</button>
+</div>
+</section>
+
+<section id="centralCertificados" class="hidden">
+<div class="panel">
+<div class="toolbar no-print">
+<button class="secondary" onclick="voltar()">← Início</button>
+<button class="secondary" onclick="carregarCentral()">Atualizar</button>
+</div>
+<h2>Central de Certificados</h2>
+<p class="muted">Selecione os documentos que deseja reunir em um único arquivo PDF.</p>
+<label>Filtrar por tipo</label>
+<select id="filtroDocumento" onchange="carregarCentral()">
+<option value="">Todos os documentos</option>
+<option value="certificado">Certificados</option>
+<option value="carteirinha">Carteirinhas</option>
+</select>
+<div class="toolbar no-print">
+<button class="secondary" onclick="selecionarTodos(true)">Selecionar todos</button>
+<button class="secondary" onclick="selecionarTodos(false)">Limpar seleção</button>
+</div>
+<div id="listaCertificados"></div>
+<p id="totalSelecionados" class="muted">Nenhum documento selecionado.</p>
+<button class="gold no-print" onclick="exportarSelecionados()">Gerar PDF único dos selecionados</button>
+<div id="msgCertificados" class="muted"></div>
 </div>
 </section>
 
 </main>
+
 <footer>IMCA © Igreja Missionária Casa de Adoração</footer>
 
 <script>
@@ -109,9 +158,11 @@ let db=null;
 let atual=null;
 let registros=[];
 let editando=null;
+let documentosSelecionados=new Set();
+let documentosCentral=[];
 
 const modulos=[
-{nome:"Membros",icone:"👥",tabela:"membros",campos:[
+{nome:"Membros",icone:"M",cor:"#dceaff",letra:"#1761a0",tabela:"membros",principal:true,campos:[
 ["nome","Nome completo","text",1],
 ["telefone","Telefone","tel"],
 ["endereco","Endereço","text"],
@@ -123,45 +174,46 @@ const modulos=[
 ["cargo_anterior","Cargo anterior","text"],
 ["status","Situação","select",0,["ativo","inativo","transferido","afastado"]]
 ]},
-{nome:"Novos convertidos",icone:"🌱",tabela:"novos_convertidos",campos:[
-["nome","Nome completo","text",1],["telefone","Telefone","tel"],
+{nome:"Novos convertidos",icone:"N",cor:"#e2f5e9",letra:"#23834a",tabela:"novos_convertidos",principal:true,campos:[
+["nome","Nome completo","text",1],
+["telefone","Telefone","tel"],
 ["data_conversao","Data da conversão","date"],
 ["observacoes","Acompanhamento e observações","textarea"],
 ["acompanhado","Está sendo acompanhado?","select",0,["Não","Sim"]]
 ]},
-{nome:"Batismos",icone:"💧",tabela:"batismos",campos:[
+{nome:"Batismos",icone:"B",cor:"#e0f3fa",letra:"#147b9b",tabela:"batismos",principal:true,campos:[
 ["nome","Nome completo","text",1],
 ["membro_id","ID do membro (opcional)","text"],
 ["data_batismo","Data do batismo","date"],
 ["observacoes","Observações","textarea"]
 ]},
-{nome:"Movimentação",icone:"📋",tabela:"movimentacao_membros",campos:[
-["membro_id","ID do membro","text",1],
-["tipo","Tipo de movimentação","select",1,["Entrada","Transferência","Desligamento","Retorno","Falecimento","Outro"]],
-["descricao","Descrição","textarea"],
-["data_movimentacao","Data","date"]
-]},
-{nome:"Carteirinhas",icone:"🎟️",tabela:"documentos_emitidos",tipo:"carteirinha",campos:[
-["membro_id","ID do membro","text"],
-["observacoes","Observações","textarea"]
-]},
-{nome:"Certificados",icone:"📜",tabela:"documentos_emitidos",tipo:"certificado",campos:[
-["membro_id","ID do membro (opcional)","text"],
-["observacoes","Observações","textarea"]
-]},
-{nome:"Frequência",icone:"⛪",tabela:"frequencia",campos:[
-["membro_id","ID do membro","text",1],
-["culto_id","ID do culto","text",1],
-["presente","Presença","select",1,["Sim","Não"]]
-]},
-{nome:"Visitantes",icone:"🤝",tabela:"visitantes",campos:[
+{nome:"Visitantes",icone:"V",cor:"#fce9dc",letra:"#b65b25",tabela:"visitantes",principal:true,campos:[
 ["nome","Nome completo","text",1],
 ["telefone","Telefone","tel"],
 ["data_visita","Data da visita","date"],
 ["observacoes","Observações","textarea"],
 ["retornou","Retornou?","select",0,["Não","Sim"]]
 ]},
-{nome:"Agenda",icone:"📅",tabela:"agenda",campos:[
+{nome:"Movimentação",icone:"M",cor:"#eee7fb",letra:"#7045a5",tabela:"movimentacao_membros",campos:[
+["membro_id","ID do membro","text",1],
+["tipo","Tipo de movimentação","select",1,["Entrada","Transferência","Desligamento","Retorno","Falecimento","Outro"]],
+["descricao","Descrição","textarea"],
+["data_movimentacao","Data","date"]
+]},
+{nome:"Carteirinhas",icone:"C",cor:"#fff2d5",letra:"#a87913",tabela:"documentos_emitidos",tipo:"carteirinha",campos:[
+["membro_id","ID do membro","text",1],
+["observacoes","Observações","textarea"]
+]},
+{nome:"Certificados",icone:"C",cor:"#f9e4e6",letra:"#a83e52",tabela:"documentos_emitidos",tipo:"certificado",campos:[
+["membro_id","ID do membro (opcional)","text"],
+["observacoes","Observações","textarea"]
+]},
+{nome:"Frequência",icone:"F",cor:"#e1efff",letra:"#2e65a4",tabela:"frequencia",campos:[
+["membro_id","ID do membro","text",1],
+["culto_id","ID do culto","text",1],
+["presente","Presença","select",1,["Sim","Não"]]
+]},
+{nome:"Agenda",icone:"A",cor:"#fce9dc",letra:"#b65b25",tabela:"agenda",campos:[
 ["titulo","Título do evento","text",1],
 ["descricao","Descrição","textarea"],
 ["inicio","Data e horário","datetime-local",1],
@@ -169,77 +221,79 @@ const modulos=[
 ["local","Local","text"],
 ["ativo","Evento ativo?","select",0,["Sim","Não"]]
 ]},
-{nome:"Aniversários",icone:"🎂",especial:"aniversarios"},
-{nome:"Cultos",icone:"⛪",tabela:"cultos",campos:[
+{nome:"Aniversários",icone:"A",cor:"#fde5f1",letra:"#ad397b",especial:"aniversarios"},
+{nome:"Cultos",icone:"C",cor:"#e5edfb",letra:"#315c9c",tabela:"cultos",campos:[
 ["titulo","Nome do culto","text",1],
 ["data_culto","Data e horário","datetime-local",1],
 ["descricao","Descrição","textarea"]
 ]},
-{nome:"Ministérios",icone:"🙌",tabela:"ministerios",campos:[
+{nome:"Ministérios",icone:"M",cor:"#e5f4e9",letra:"#287849",tabela:"ministerios",campos:[
 ["nome","Nome do ministério","text",1],
 ["descricao","Descrição","textarea"],
 ["responsavel","Responsável","text"],
 ["ativo","Ativo?","select",0,["Sim","Não"]]
 ]},
-{nome:"Visitas pastorais",icone:"🏠",tabela:"visitas_pastorais",campos:[
+{nome:"Visitas pastorais",icone:"P",cor:"#e8e9fb",letra:"#5556a0",tabela:"visitas_pastorais",campos:[
 ["membro_id","ID do membro (opcional)","text"],
 ["data_visita","Data e horário","datetime-local"],
 ["endereco","Endereço","text"],
 ["observacoes","Relato da visita","textarea"]
 ]},
-{nome:"Acompanhamento familiar",icone:"❤️",tabela:"acompanhamento_familiar",campos:[
+{nome:"Acompanhamento familiar",icone:"F",cor:"#fce8e8",letra:"#ad4444",tabela:"acompanhamento_familiar",campos:[
 ["nome_familia","Nome da família","text",1],
 ["endereco","Endereço","text"],
 ["cesta_basica","Recebe cesta básica?","select",0,["Não","Sim"]],
 ["observacoes","Acompanhamento","textarea"]
 ]},
-{nome:"Pedidos de oração",icone:"🙏",tabela:"pedidos_oracao",campos:[
+{nome:"Pedidos de oração",icone:"O",cor:"#eee7fb",letra:"#7045a5",tabela:"pedidos_oracao",campos:[
 ["nome","Nome (opcional)","text"],
 ["pedido","Pedido de oração","textarea",1],
 ["data_pedido","Data","date"],
 ["status","Situação","select",0,["pendente","em oração","atendido"]]
 ]},
-{nome:"Comunicados",icone:"📢",tabela:"comunicados",campos:[
+{nome:"Comunicados",icone:"C",cor:"#fff2d5",letra:"#a87913",tabela:"comunicados",campos:[
 ["titulo","Título","text",1],
 ["mensagem","Mensagem","textarea",1],
 ["ativo","Publicado?","select",0,["Sim","Não"]]
 ]},
-{nome:"Devocionais",icone:"📖",tabela:"devocionais",campos:[
+{nome:"Devocionais",icone:"D",cor:"#e2f5e9",letra:"#23834a",tabela:"devocionais",campos:[
 ["titulo","Título","text",1],
 ["conteudo","Conteúdo","textarea",1],
 ["data_publicacao","Data de publicação","date"],
 ["ativo","Publicado?","select",0,["Sim","Não"]]
 ]},
-{nome:"Relatórios",icone:"📊",especial:"relatorios"}
+{nome:"Relatórios",icone:"R",cor:"#e5edfb",letra:"#315c9c",especial:"relatorios"}
 ];
-
 function el(id){return document.getElementById(id)}
 function texto(v){return v===null||v===undefined?"":String(v)}
+
 function tela(nome){
-["login","inicio","modulo","relatorios"].forEach(id=>el(id).classList.toggle("hidden",id!==nome));
+["login","inicio","modulo","relatorios","centralCertificados"].forEach(id=>{
+el(id).classList.toggle("hidden",id!==nome);
+});
 }
+
 function aviso(id,msg){el(id).textContent=msg}
 
 function inicializar(){
 if(!window.supabase){
-aviso("loginMsg","Não foi possível carregar a biblioteca do Supabase. Verifique a internet e atualize a página.");
+aviso("loginMsg","Não foi possível carregar o Supabase. Verifique a internet.");
 return;
 }
-try{
 db=window.supabase.createClient(URL,KEY);
 db.auth.getSession().then(({data,error})=>{
 if(error){aviso("loginMsg",error.message);return}
 if(data.session)iniciarSistema();
 else tela("login");
-}).catch(e=>aviso("loginMsg","Erro ao iniciar: "+e.message));
+}).catch(e=>aviso("loginMsg",e.message));
+
 db.auth.onAuthStateChange((event,session)=>{
 if(event==="SIGNED_OUT")tela("login");
 });
-}catch(e){aviso("loginMsg","Falha na conexão: "+e.message)}
 }
 
 async function entrar(){
-if(!db){aviso("loginMsg","A conexão ainda não foi carregada. Atualize a página.");return}
+if(!db){aviso("loginMsg","A conexão ainda não foi carregada.");return}
 const email=el("email").value.trim();
 const password=el("senha").value;
 if(!email||!password){aviso("loginMsg","Preencha e-mail e senha.");return}
@@ -254,26 +308,69 @@ if(db)await db.auth.signOut();
 tela("login");
 }
 
-function iniciarSistema(){
+async function iniciarSistema(){
 tela("inicio");
 aviso("status","Acesso autenticado. Sistema IMCA.");
-const menu=el("menu");
-menu.innerHTML="";
-modulos.forEach(m=>{
+const principal=el("menuPrincipal");
+const secundario=el("menuSecundario");
+principal.innerHTML="";
+secundario.innerHTML="";
+
+for(const m of modulos){
+if(m.especial==="relatorios")continue;
 const b=document.createElement("button");
 b.className="card";
-const icon=document.createElement("span");
+const icon=document.createElement("div");
+icon.className="icon";
 icon.textContent=m.icone;
+icon.style.background=m.cor;
+icon.style.color=m.letra;
 const h=document.createElement("h3");
 h.textContent=m.nome;
 b.append(icon,h);
+
+if(m.principal){
+const count=document.createElement("div");
+count.className="count";
+count.id="count_"+m.tabela;
+count.textContent="Consultando...";
+b.appendChild(count);
 b.onclick=()=>abrir(m);
-menu.appendChild(b);
-});
+principal.appendChild(b);
+}else{
+b.onclick=()=>abrir(m);
+secundario.appendChild(b);
+}
+}
+
+const cert=document.createElement("button");
+cert.className="card";
+cert.innerHTML='<div class="icon" style="background:#f9e4e6;color:#a83e52">PDF</div><h3>Central de Certificados</h3>';
+cert.onclick=abrirCentral;
+secundario.appendChild(cert);
+
+const rel=modulos.find(m=>m.especial==="relatorios");
+const rb=document.createElement("button");
+rb.className="card";
+rb.innerHTML='<div class="icon" style="background:#e5edfb;color:#315c9c">R</div><h3>Relatórios</h3>';
+rb.onclick=()=>abrir(rel);
+secundario.appendChild(rb);
+
+await atualizarContagens();
+}
+
+async function atualizarContagens(){
+for(const nome of ["membros","novos_convertidos","batismos","visitantes"]){
+const destino=el("count_"+nome);
+if(!destino)continue;
+const {count,error}=await db.from(nome).select("*",{count:"exact",head:true});
+destino.textContent=error?"Contagem indisponível":String(count||0)+" registros";
+}
 }
 
 async function abrir(m){
-atual=m;editando=null;
+atual=m;
+editando=null;
 if(m.especial==="relatorios"){await abrirRelatorios();return}
 tela("modulo");
 el("titulo").textContent=m.nome;
@@ -293,7 +390,7 @@ form.onsubmit=salvar;
 if(atual.tipo){
 const info=document.createElement("p");
 info.className="muted";
-info.textContent="Tipo de documento: "+atual.tipo+". O registro poderá ser impresso.";
+info.textContent="Tipo de documento: "+atual.tipo+". A emissão ficará disponível na Central de Certificados.";
 form.appendChild(info);
 }
 
@@ -302,6 +399,7 @@ const label=document.createElement("label");
 label.textContent=c[1];
 form.appendChild(label);
 let input;
+
 if(c[2]==="textarea"){
 input=document.createElement("textarea");
 }else if(c[2]==="select"){
@@ -312,14 +410,18 @@ vazio.textContent="Selecione";
 input.appendChild(vazio);
 c[4].forEach(v=>{
 const op=document.createElement("option");
-op.value=v;op.textContent=v;input.appendChild(op);
+op.value=v;
+op.textContent=v;
+input.appendChild(op);
 });
 }else{
 input=document.createElement("input");
 input.type=c[2];
 }
+
 input.name=c[0];
 input.required=!!c[3];
+
 if(registro){
 let valor=registro[c[0]];
 if(c[2]==="select"&&typeof valor==="boolean")valor=valor?"Sim":"Não";
@@ -337,11 +439,13 @@ form.appendChild(salvarBtn);
 
 if(editando){
 const cancel=document.createElement("button");
-cancel.type="button";cancel.className="secondary";
+cancel.type="button";
+cancel.className="secondary";
 cancel.textContent="Cancelar edição";
 cancel.onclick=()=>{editando=null;formulario()};
 form.appendChild(cancel);
 }
+
 area.appendChild(form);
 
 const busca=document.createElement("input");
@@ -368,25 +472,33 @@ async function salvar(event){
 event.preventDefault();
 const dados={};
 new FormData(event.target).forEach((v,k)=>dados[k]=v);
+
 atual.campos.forEach(c=>{
 if(dados[c[0]]!==undefined)dados[c[0]]=converter(c[0],dados[c[0]]);
 });
+
 if(atual.tipo){
 dados.tipo=atual.tipo;
 dados.data_emissao=new Date().toISOString().slice(0,10);
 }
-if(atual.tabela==="membros"&&dados.nome===undefined){alert("Informe o nome.");return}
+
 let result;
 if(editando){
 result=await db.from(atual.tabela).update(dados).eq("id",editando);
 }else{
 result=await db.from(atual.tabela).insert([dados]);
 }
-if(result.error){alert("Não foi possível salvar: "+result.error.message);return}
+
+if(result.error){
+alert("Não foi possível salvar: "+result.error.message);
+return;
+}
+
 alert("Registro salvo com sucesso!");
 editando=null;
 formulario();
 await carregar();
+await atualizarContagens();
 }
 
 async function carregar(){
@@ -394,8 +506,10 @@ if(!atual||!atual.tabela)return;
 const lista=el("lista");
 if(!lista)return;
 lista.textContent="Carregando registros...";
+
 const {data,error}=await db.from(atual.tabela).select("*").limit(300);
 if(error){lista.textContent="Erro ao carregar: "+error.message;return}
+
 registros=data||[];
 renderizar(registros);
 }
@@ -404,13 +518,19 @@ function renderizar(items){
 const lista=el("lista");
 if(!lista)return;
 lista.innerHTML="";
-if(!items.length){lista.textContent="Nenhum registro cadastrado.";return}
+
+if(!items.length){
+lista.textContent="Nenhum registro cadastrado.";
+return;
+}
+
 items.forEach(r=>{
 const card=document.createElement("div");
 card.className="record";
 const titulo=document.createElement("strong");
 titulo.textContent=r.nome||r.nome_familia||r.titulo||r.tipo||"Registro";
 card.appendChild(titulo);
+
 Object.keys(r).forEach(k=>{
 if(["id","nome","nome_familia","titulo","criado_em"].includes(k))return;
 const p=document.createElement("div");
@@ -418,26 +538,39 @@ p.className="muted";
 p.textContent=k.replace(/_/g," ")+": "+texto(r[k]);
 card.appendChild(p);
 });
+
 const actions=document.createElement("div");
 actions.className="actions";
+
 const editar=document.createElement("button");
-editar.className="secondary";editar.textContent="Editar";
-editar.onclick=()=>{editando=r.id;formulario(r)};
+editar.className="secondary";
+editar.textContent="Editar";
+editar.onclick=()=>{
+editando=r.id;
+formulario(r);
+};
+
 const excluir=document.createElement("button");
-excluir.className="danger";excluir.textContent="Excluir";
+excluir.className="danger";
+excluir.textContent="Excluir";
 excluir.onclick=async()=>{
 if(!confirm("Confirma a exclusão deste registro?"))return;
 const {error}=await db.from(atual.tabela).delete().eq("id",r.id);
 if(error){alert("Erro ao excluir: "+error.message);return}
-carregar();
+await carregar();
+await atualizarContagens();
 };
+
 actions.append(editar,excluir);
+
 if(atual.tabela==="documentos_emitidos"){
 const imprimir=document.createElement("button");
-imprimir.className="gold";imprimir.textContent="Imprimir";
+imprimir.className="gold";
+imprimir.textContent="Visualizar documento";
 imprimir.onclick=()=>imprimirDocumento(r);
 actions.appendChild(imprimir);
 }
+
 card.appendChild(actions);
 lista.appendChild(card);
 });
@@ -453,12 +586,20 @@ el("conteudo").innerHTML="<p class='muted'>Aniversariantes do mês atual.</p><di
 const lista=el("lista");
 const {data,error}=await db.from("membros").select("id,nome,data_nascimento,telefone");
 if(error){lista.textContent="Erro: "+error.message;return}
+
 const mes=new Date().getMonth()+1;
 const itens=(data||[]).filter(r=>r.data_nascimento&&Number(r.data_nascimento.slice(5,7))===mes);
-if(!itens.length){lista.textContent="Nenhum aniversário cadastrado neste mês.";return}
+
+if(!itens.length){
+lista.textContent="Nenhum aniversário cadastrado neste mês.";
+return;
+}
+
 itens.sort((a,b)=>a.data_nascimento.slice(8,10).localeCompare(b.data_nascimento.slice(8,10)));
+
 itens.forEach(r=>{
-const p=document.createElement("div");p.className="record";
+const p=document.createElement("div");
+p.className="record";
 p.textContent=r.nome+" — "+r.data_nascimento.slice(8,10)+"/"+r.data_nascimento.slice(5,7);
 lista.appendChild(p);
 });
@@ -466,42 +607,265 @@ lista.appendChild(p);
 
 async function abrirRelatorios(){
 tela("relatorios");
-el("resumo").textContent="Consultando banco de dados...";
+const resumo=el("resumo");
+resumo.innerHTML="";
+
 const tabelas=["membros","novos_convertidos","batismos","visitantes","cultos","frequencia","agenda","ministerios"];
-const resumo=el("resumo");resumo.innerHTML="";
+
 for(const t of tabelas){
 const {count,error}=await db.from(t).select("*",{count:"exact",head:true});
-const box=document.createElement("div");box.className="stat";
-const nome=document.createElement("span");nome.textContent=t.replace(/_/g," ");
-const numero=document.createElement("b");numero.textContent=error?"—":String(count);
-box.append(nome,numero);resumo.appendChild(box);
+const box=document.createElement("div");
+box.className="stat";
+const nome=document.createElement("span");
+nome.textContent=t.replace(/_/g," ");
+const numero=document.createElement("b");
+numero.textContent=error?"—":String(count||0);
+box.append(nome,numero);
+resumo.appendChild(box);
 }
+}
+async function abrirCentral(){
+tela("centralCertificados");
+documentosSelecionados.clear();
+await carregarCentral();
 }
 
-function imprimirDocumento(r){
-const janela=window.open("","_blank");
-if(!janela){alert("Permita a abertura de janelas para imprimir.");return}
-janela.document.write("<html><head><title>Documento IMCA</title></head><body style='font-family:Arial;text-align:center;padding:40px'>");
-janela.document.write("<h1>IGREJA MISSIONÁRIA CASA DE ADORAÇÃO</h1>");
-janela.document.write("<h2>"+(r.tipo==="carteirinha"?"CARTEIRINHA DE MEMBRO":"CERTIFICADO")+"</h2>");
-janela.document.write("<p>Registro de emissão da IMCA</p>");
-janela.document.write("<p>"+(r.observacoes||"")+"</p>");
-janela.document.write("<p>Data: "+(r.data_emissao||"")+"</p>");
-janela.document.write("<p>________________________________</p><p>Pastor Felipe</p>");
-janela.document.write("</body></html>");
-janela.document.close();janela.print();
+async function carregarCentral(){
+const lista=el("listaCertificados");
+const mensagem=el("msgCertificados");
+lista.innerHTML="Carregando documentos...";
+mensagem.textContent="";
+documentosSelecionados.clear();
+atualizarSelecionados();
+
+let consulta=db.from("documentos_emitidos")
+.select("*")
+.order("data_emissao",{ascending:false});
+
+const filtro=el("filtroDocumento").value;
+if(filtro)consulta=consulta.eq("tipo",filtro);
+
+const {data,error}=await consulta.limit(500);
+
+if(error){
+lista.textContent="Erro ao consultar documentos: "+error.message;
+return;
+}
+
+documentosCentral=data||[];
+lista.innerHTML="";
+
+if(!documentosCentral.length){
+lista.textContent="Nenhum documento emitido foi encontrado.";
+return;
+}
+
+documentosCentral.forEach(doc=>{
+const linha=document.createElement("label");
+linha.className="checkrow";
+
+const check=document.createElement("input");
+check.type="checkbox";
+check.value=doc.id;
+
+check.onchange=()=>{
+if(check.checked)documentosSelecionados.add(doc.id);
+else documentosSelecionados.delete(doc.id);
+atualizarSelecionados();
+};
+
+const nome=document.createElement("span");
+nome.textContent=(doc.tipo==="carteirinha"?"Carteirinha":"Certificado")+
+" — "+(doc.observacoes||"Documento")+
+" — "+(doc.data_emissao||"Sem data");
+
+linha.append(check,nome);
+lista.appendChild(linha);
+});
+}
+
+function selecionarTodos(marcar){
+documentosSelecionados.clear();
+
+if(marcar){
+documentosCentral.forEach(d=>documentosSelecionados.add(d.id));
+}
+
+carregarListaMarcada();
+atualizarSelecionados();
+}
+
+function carregarListaMarcada(){
+document.querySelectorAll("#listaCertificados input[type=checkbox]").forEach(check=>{
+check.checked=documentosSelecionados.has(check.value);
+});
+}
+
+function atualizarSelecionados(){
+const total=documentosSelecionados.size;
+
+el("totalSelecionados").textContent=total===0
+?"Nenhum documento selecionado."
+:total+" documento(s) selecionado(s).";
+}
+
+async function buscarNomeMembro(id){
+if(!id)return "";
+
+const {data,error}=await db.from("membros")
+.select("nome")
+.eq("id",id)
+.maybeSingle();
+
+if(error||!data)return "";
+return data.nome||"";
+}
+
+function textoPdf(doc,nome){
+if(doc.tipo==="carteirinha"){
+return {
+titulo:"CARTEIRINHA DE MEMBRO",
+frase:"Declaramos que a pessoa identificada neste documento faz parte da Igreja Missionária Casa de Adoração."
+};
+}
+
+return {
+titulo:"CERTIFICADO",
+frase:"A Igreja Missionária Casa de Adoração certifica e registra este documento em reconhecimento à participação e caminhada cristã da pessoa identificada."
+};
+}
+
+async function montarPaginaPdf(pdf,doc,nome,numero){
+const largura=210;
+const altura=297;
+const info=textoPdf(doc,nome);
+
+pdf.setFillColor(248,249,251);
+pdf.rect(0,0,largura,altura,"F");
+
+pdf.setDrawColor(20,43,74);
+pdf.setLineWidth(2);
+pdf.rect(12,12,186,273);
+
+pdf.setDrawColor(205,169,77);
+pdf.setLineWidth(1);
+pdf.rect(17,17,176,263);
+
+pdf.setTextColor(20,43,74);
+pdf.setFont("helvetica","bold");
+pdf.setFontSize(17);
+pdf.text("IGREJA MISSIONÁRIA",105,42,{align:"center"});
+pdf.text("CASA DE ADORAÇÃO",105,51,{align:"center"});
+
+pdf.setTextColor(170,130,35);
+pdf.setFontSize(23);
+pdf.text(info.titulo,105,83,{align:"center"});
+
+pdf.setTextColor(45,55,70);
+pdf.setFont("helvetica","normal");
+pdf.setFontSize(13);
+pdf.text("Certificamos que",105,111,{align:"center"});
+
+pdf.setFont("helvetica","bold");
+pdf.setFontSize(21);
+const nomeTexto=nome||"Nome não informado";
+pdf.text(nomeTexto,105,132,{align:"center",maxWidth:160});
+
+pdf.setFont("helvetica","normal");
+pdf.setFontSize(12);
+const linhas=pdf.splitTextToSize(info.frase,150);
+pdf.text(linhas,105,155,{align:"center"});
+
+if(doc.observacoes){
+pdf.setFontSize(11);
+const obs=pdf.splitTextToSize("Observações: "+doc.observacoes,145);
+pdf.text(obs,105,190,{align:"center"});
+}
+
+pdf.setFontSize(11);
+pdf.text("Data de emissão: "+(doc.data_emissao||new Date().toLocaleDateString("pt-BR")),105,224,{align:"center"});
+
+pdf.setDrawColor(70,70,70);
+pdf.line(60,250,150,250);
+pdf.setFont("helvetica","bold");
+pdf.text("Pastor Felipe",105,258,{align:"center"});
+pdf.setFont("helvetica","normal");
+pdf.setFontSize(9);
+pdf.text("Pastor responsável",105,265,{align:"center"});
+}
+
+async function exportarSelecionados(){
+const ids=Array.from(documentosSelecionados);
+const mensagem=el("msgCertificados");
+
+if(ids.length===0){
+mensagem.textContent="Selecione pelo menos um documento.";
+return;
+}
+
+if(!window.jspdf||!window.jspdf.jsPDF){
+mensagem.textContent="A biblioteca de PDF não carregou. Verifique a internet e tente novamente.";
+return;
+}
+
+mensagem.textContent="Preparando o PDF...";
+
+const docs=documentosCentral.filter(d=>ids.includes(d.id));
+const pdf=new window.jspdf.jsPDF({
+orientation:"portrait",
+unit:"mm",
+format:"a4"
+});
+
+for(let i=0;i<docs.length;i++){
+if(i>0)pdf.addPage();
+
+const doc=docs[i];
+const nome=await buscarNomeMembro(doc.membro_id);
+await montarPaginaPdf(pdf,doc,nome,i+1);
+}
+
+pdf.save("IMCA_documentos_selecionados.pdf");
+
+mensagem.textContent=docs.length+
+" documento(s) reunido(s) em um único PDF.";
+}
+
+async function imprimirDocumento(doc){
+if(!window.jspdf||!window.jspdf.jsPDF){
+alert("A biblioteca de PDF não carregou. Verifique a internet.");
+return;
+}
+
+const pdf=new window.jspdf.jsPDF({
+orientation:"portrait",
+unit:"mm",
+format:"a4"
+});
+
+const nome=await buscarNomeMembro(doc.membro_id);
+await montarPaginaPdf(pdf,doc,nome,1);
+pdf.save("IMCA_documento.pdf");
 }
 
 function voltar(){
-atual=null;editando=null;tela("inicio");
+atual=null;
+editando=null;
+tela("inicio");
+atualizarContagens();
 }
 
 window.entrar=entrar;
 window.sair=sair;
 window.carregar=carregar;
 window.voltar=voltar;
+window.abrirCentral=abrirCentral;
+window.carregarCentral=carregarCentral;
+window.selecionarTodos=selecionarTodos;
+window.exportarSelecionados=exportarSelecionados;
 
 inicializar();
+
 })();
 </script>
 </body>
