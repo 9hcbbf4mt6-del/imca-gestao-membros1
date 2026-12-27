@@ -134,7 +134,83 @@ SUPABASE_KEY
 
 document.getElementById('status').textContent =
 
-'Configuração inicial do Supabase preparada.';
+'Conectado ao sistema IMCA.';
+
+async function salvarMembro() {
+
+  const nome = document.getElementById('nomeMembro').value.trim();
+
+  const telefone = document.getElementById('telefoneMembro').value.trim();
+
+  const endereco = document.getElementById('enderecoMembro').value.trim();
+
+  if (!nome) {
+
+    alert('Digite o nome do membro.');
+
+    return;
+
+  }
+
+  const { error } = await client
+
+    .from('membros')
+
+    .insert([{ nome, telefone, endereco }]);
+
+  if (error) {
+
+    alert('Erro ao salvar: ' + error.message);
+
+    return;
+
+  }
+
+  alert('Membro cadastrado com sucesso!');
+
+  document.getElementById('nomeMembro').value = '';
+
+  document.getElementById('telefoneMembro').value = '';
+
+  document.getElementById('enderecoMembro').value = '';
+
+  carregarMembros();
+
+}
+
+async function carregarMembros() {
+
+  const lista = document.getElementById('listaMembros');
+
+  const { data, error } = await client
+
+    .from('membros')
+
+    .select('*')
+
+    .order('nome');
+
+  if (error) {
+
+    lista.textContent = 'Erro ao carregar membros: ' + error.message;
+
+    return;
+
+  }
+
+  lista.innerHTML = '';
+
+  data.forEach(membro => {
+
+    const item = document.createElement('p');
+
+    item.textContent = membro.nome + ' - ' + (membro.telefone || '');
+
+    lista.appendChild(item);
+
+  });
+
+}
 function abrirModulo(nome) {
 
   if (nome === 'Membros') {
