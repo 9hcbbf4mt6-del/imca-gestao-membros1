@@ -79,7 +79,7 @@ let perfil = null, lista = [], refs = {};
 /* Campo: [coluna, rótulo, tipo, obrigatório]. Lista = opções; "@membros" e "@cultos" = seleção do cadastro. */
 const SN = "simnao";
 const M = {
-  membros: ["👥","Membros","members","full_name",[["full_name","Nome completo","text",1],["phone","Telefone","tel"],["birth_date","Nascimento","date"],["sexo","Sexo",["Feminino","Masculino"],1],["cargo","Cargo atual","text"],["status","Situação",["ativo","inativo"],1],["data_membro","Membro desde","date"],["cpf","CPF","text"],["naturalidade","Natural do estado","text"],["nacionalidade","Nacionalidade","text"],["nome_pai","Nome do pai","text"],["nome_mae","Nome da mãe","text"],["marital_status","Estado civil",["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)","União estável","Mora junto"]],["data_uniao","Data da união","date"],["nome_conjuge","Nome do cônjuge","text"],["profissao","Profissão","text"],["escolaridade","Escolaridade","text"],["address","Endereço","text"],["bairro","Bairro","text"],["municipio","Município","text"],["cep","CEP","text"],["email","E-mail","email"],["data_batismo","Data do batismo","date"],["came_from_other_church","Veio de outra igreja?",SN],["previous_church","Igreja anterior","text"],["had_role","Já exerceu cargo?",SN],["previous_role","Cargo anterior","text"],["notes","Observações","area"]]],
+  membros: ["👥","Membros","members","full_name",[["numero","Número de membro","number"],["full_name","Nome completo","text",1],["phone","Telefone","tel"],["birth_date","Nascimento","date"],["sexo","Sexo",["Feminino","Masculino"],1],["cargo","Cargo atual","text"],["status","Situação",["ativo","inativo"],1],["data_membro","Membro desde","date"],["cpf","CPF","text"],["naturalidade","Natural do estado","text"],["nacionalidade","Nacionalidade","text"],["nome_pai","Nome do pai","text"],["nome_mae","Nome da mãe","text"],["marital_status","Estado civil",["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)","União estável","Mora junto"]],["data_uniao","Data da união","date"],["nome_conjuge","Nome do cônjuge","text"],["profissao","Profissão","text"],["escolaridade","Escolaridade","text"],["address","Endereço","text"],["bairro","Bairro","text"],["municipio","Município","text"],["cep","CEP","text"],["email","E-mail","email"],["data_batismo","Data do batismo","date"],["came_from_other_church","Veio de outra igreja?",SN],["previous_church","Igreja anterior","text"],["had_role","Já exerceu cargo?",SN],["previous_role","Cargo anterior","text"],["notes","Observações","area"]]],
   convertidos: ["🌱","Novos convertidos","novos_convertidos","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_conversao","Data da conversão","date"],["acompanhado","Em acompanhamento?",SN],["observacoes","Observações","area"]]],
   batismos: ["💧","Batismos","batismos","nome",[["nome","Nome","text",1],["sexo","Sexo",["Feminino","Masculino"],1],["data_batismo","Data do batismo","date"],["observacoes","Observações","area"]]],
   visitantes: ["🤝","Visitantes","visitantes","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_visita","Data da visita","date"],["retornou","Retornou?",SN],["observacoes","Observações","area"]]],
@@ -166,6 +166,7 @@ async function abrir(k) {
     if (campos.some(c => c[2] === "@membros")) refs["@membros"] = (await todos("members","full_name")).map(m => [m.id, m.full_name]);
     if (campos.some(c => c[2] === "@cultos")) refs["@cultos"] = (await todos("cultos","data_culto")).map(c => [c.id, `${c.titulo} (${mostra(c.data_culto,"datetime-local")})`]);
     lista = await todos(tabela, ordem);
+    if (k === "membros") lista.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity) || 0);
     selecionados.clear();
     tela(`${voltar}<h2>${M[k][1]}</h2><button class="bt" onclick="editar('${k}')">Novo registro</button>${k === "membros" ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar pela ficha em PDF<input type="file" accept="application/pdf" hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
       <input placeholder="Pesquisar" oninput="filtrar('${k}',this.value)">
@@ -173,7 +174,7 @@ async function abrir(k) {
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
       ${k === "membros" ? `<button class="bt sec" onclick="baixarSelecionados('${k}','png',this)">Carteirinhas em uma pasta (ZIP)</button>` : ""}
       <p class="msg" id="msgLote"></p>` : ""}
-      <div class="area"><table><thead><tr>${campos.slice(0,3).map(c => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody id="linhas"></tbody></table></div>`);
+      <div class="area"><table><thead><tr>${campos.slice(0, k === "membros" ? 4 : 3).map(c => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody id="linhas"></tbody></table></div>`);
     filtrar(k, "");
   } catch (e) { falha(e); }
 }
@@ -192,8 +193,8 @@ function filtrar(k, busca) {
   $("linhas").innerHTML = lista.map(r => {
     const texto = campos.map(c => mostra(r[c[0]], c[2])).join(" ").toLowerCase();
     if (!texto.includes(busca.toLowerCase())) return "";
-    return `<tr>${campos.slice(0,3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">Editar</button>${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button><button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
-  }).join("") || `<tr><td colspan="4">Nenhum registro encontrado.</td></tr>`;
+    return `<tr>${campos.slice(0, k === "membros" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">Editar</button>${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button><button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+  }).join("") || `<tr><td colspan="5">Nenhum registro encontrado.</td></tr>`;
 }
 
 function paraCampo(v, tipo) {
@@ -213,7 +214,7 @@ function editar(k, id, previa, ficha) {
     let campo;
     if (ops) campo = `<select name="${col}" ${req}><option value="">Selecione</option>${[...ops, ...(v && !ops.some(o => o[0] === v) ? [[v,v]] : [])].map(([val, t]) => `<option value="${esc(val)}" ${val === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
     else if (tipo === "area") campo = `<textarea name="${col}" rows="4" ${req}>${esc(v)}</textarea>`;
-    else campo = `<input name="${col}" type="${tipo}" value="${esc(v)}" ${tipo === "date" ? 'min="1900-01-01" max="2100-12-31"' : ""} ${req}>`;
+    else campo = `<input name="${col}" type="${tipo}" value="${esc(v)}" ${tipo === "date" ? 'min="1900-01-01" max="2100-12-31"' : tipo === "number" ? 'min="1" step="1"' : ""} ${req}>`;
     return `<label>${rotulo}${campo}</label>`;
   }).join("")}${k === "membros" ? `<label>Foto<input type="file" name="foto" accept="image/jpeg,image/png"></label>` : ""}<button class="bt">Salvar</button><button type="button" class="bt sec" onclick="abrir('${k}')">Cancelar</button><p class="msg" id="msg"></p></form>`);
 
@@ -230,7 +231,7 @@ function editar(k, id, previa, ficha) {
     botao.disabled = true;
     const q = reg ? db.from(tabela).update(dados).eq("id", reg.id) : db.from(tabela).insert(dados);
     const {data: salvo, error} = await q.select().single();
-    if (error) { botao.disabled = false; $("msg").textContent = "Não foi possível salvar: " + error.message; return; }
+    if (error) { botao.disabled = false; $("msg").textContent = /members_numero_unico/.test(error.message) ? "Este número de membro já está em uso. Confira a sua lista." : "Não foi possível salvar: " + error.message; return; }
     if (ficha && !reg) {
       const {error: semAnexo} = await db.storage.from("documentos").upload(`anexos/${salvo.id}/${Date.now()}_Ficha-de-cadastro.pdf`, ficha, {contentType:"application/pdf"});
       if (semAnexo) alert("Cadastro salvo, mas a ficha não foi anexada. Anexe pelo botão Anexos.");
