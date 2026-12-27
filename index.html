@@ -8,32 +8,49 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#fff;color:#263449}
-header{background:#10294b;color:#fff;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
-header b{display:block}header small{color:#c49a42}
-main{max-width:1000px;margin:auto;padding:16px}
-h2,h3,label{color:#10294b}
-.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
-.mod{background:#fff;border:1px solid #e1e6ed;border-top:4px solid #c49a42;border-radius:12px;padding:16px 8px;color:#10294b;font-weight:bold}
-.mod span{display:block;font-size:30px;margin-bottom:8px}
-.mod em{display:block;font-style:normal;font-size:22px;margin-top:6px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:#24324a;line-height:1.45}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px max(16px,calc((100% - 1000px)/2));background:#10294b;color:#fff;border-bottom:4px solid #c49a42}
+.marca{display:flex;align-items:center;gap:12px}
+.logo{width:46px;height:46px;flex:none;border-radius:50%;background:#c49a42;color:#10294b;display:grid;place-items:center;font-weight:800;font-size:13px}
+header b{display:block;font-size:16px}header small{color:#cfd9e8}
+main{max-width:1032px;margin:auto;padding:20px 16px 100px}
+h2{color:#10294b;font-size:22px;margin:8px 0 16px}h3{color:#5b6b85;font-size:15px;margin:28px 0 10px}
+.principais{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.principais button{flex:1 1 170px;background:#fff;border:1px solid #e3e8f0;border-top:4px solid #c49a42;border-radius:16px;padding:20px 8px 12px;color:#10294b;font-weight:700;font-size:15px}
+.principais button:hover{background:#f7f9fc}
+.principais span{display:block;font-size:56px;line-height:1.2;margin-bottom:8px}
+.principais em{display:block;font-style:normal;font-size:20px;min-height:29px;margin-top:4px}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:14px 8px}
+.mod{background:none;border:0;border-radius:12px;padding:8px 4px;color:#24324a;font-size:13px}
+.mod:hover{background:#f4f6fa}
+.mod span{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 8px;border-radius:18px;font-size:30px;background:var(--cor)}
 button{font:inherit;cursor:pointer}
-.bt{background:#10294b;color:#fff;border:0;border-radius:8px;padding:10px 16px;margin:4px 4px 4px 0}
-.bt.sec{background:#edf1f6;color:#10294b}
-input,select,textarea{display:block;width:100%;font:inherit;padding:10px;margin:5px 0 12px;border:1px solid #d5dce5;border-radius:8px}
-label{font-size:14px;font-weight:bold}
-.area{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
-td,th{padding:10px 8px;border-bottom:1px solid #e1e6ed;text-align:left}
-.msg{color:#c94a4a;min-height:20px}
-#login{max-width:380px;margin:50px auto;padding:20px}
+:focus-visible{outline:3px solid #c49a42;outline-offset:2px}
+.bt{background:#10294b;color:#fff;border:1px solid #10294b;border-radius:10px;padding:10px 18px;margin:4px 6px 4px 0;font-weight:600}
+.bt.sec{background:#fff;color:#10294b;border-color:#cfd7e4}
+input,select,textarea{display:block;width:100%;font:inherit;font-weight:400;padding:11px 12px;margin:5px 0 14px;border:1px solid #cfd7e4;border-radius:10px;background:#fff}
+label{display:block;font-size:14px;font-weight:600;color:#10294b}
+#f{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:16px;align-items:start}
+#f>.bt{justify-self:start}#f>.msg{grid-column:1/-1}
+.area{overflow-x:auto;border:1px solid #e3e8f0;border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:11px 12px;border-bottom:1px solid #eef1f6;text-align:left}th{background:#f7f9fc;color:#5b6b85}
+tr:last-child td{border-bottom:0}
+.msg{color:#b93a3a;min-height:20px}
+#login{max-width:390px;margin:48px auto;padding:28px;border:1px solid #e3e8f0;border-radius:18px}
+#login h2{text-align:center}#login .logo{margin:auto;width:68px;height:68px;font-size:18px}#login .bt{width:100%}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:8px;background:#fff;border-top:1px solid #e3e8f0;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;max-width:130px;background:none;border:0;color:#10294b;font-size:12px}
+nav span{display:block;font-size:22px}
 [hidden]{display:none!important}
+@media(max-width:520px){.principais button{flex-basis:40%}}
 </style>
 </head>
 <body>
-<header><div><b>Igreja Missionária Casa de Adoração</b><small>Gestão de Membros</small></div><button id="btSair" class="bt sec" hidden>Sair</button></header>
+<header><div class="marca"><div class="logo">IMCA</div><div><b>Igreja Missionária Casa de Adoração</b><small>Gestão de Membros</small></div></div><button id="btSair" class="bt sec" hidden>Sair</button></header>
 
 <form id="login">
-<h2>Acesso ao aplicativo</h2>
+<div class="logo">IMCA</div><h2>Acesso ao aplicativo</h2>
 <label>E-mail<input type="email" name="email" required></label>
 <label>Senha<input type="password" name="senha" required></label>
 <button class="bt">Entrar</button>
@@ -41,6 +58,7 @@ td,th{padding:10px 8px;border-bottom:1px solid #e1e6ed;text-align:left}
 </form>
 
 <main id="app" hidden></main>
+<nav id="menu" hidden><button onclick="inicio()"><span>🏠</span>Início</button><button onclick="abrir('membros')"><span>👥</span>Membros</button><button onclick="abrir('agenda')"><span>📅</span>Agenda</button></nav>
 
 <script>
 const db = supabase.createClient("https://eopnslszotcdqxbjeiie.supabase.co", "sb_publishable_MNBqraJH6BuMnGg1H2LgoA_S6zjkLgm");
@@ -55,6 +73,7 @@ const M = {
   convertidos: ["🌱","Novos convertidos","novos_convertidos","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_conversao","Data da conversão","date"],["acompanhado","Em acompanhamento?",SN],["observacoes","Observações","area"]]],
   batismos: ["💧","Batismos","batismos","nome",[["nome","Nome","text",1],["data_batismo","Data do batismo","date"],["observacoes","Observações","area"]]],
   visitantes: ["🤝","Visitantes","visitantes","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_visita","Data da visita","date"],["retornou","Retornou?",SN],["observacoes","Observações","area"]]],
+  apresentacoes: ["👶","Apresentação de crianças","apresentacoes_bebes","data_apresentacao",[["nome","Nome da criança","text",1],["data_nascimento","Nascimento","date"],["responsaveis","Pais ou responsáveis","text"],["data_apresentacao","Data da apresentação","date"],["observacoes","Observações","area"]]],
   cultos: ["🕊️","Cultos","cultos","data_culto",[["titulo","Culto","text",1],["data_culto","Data e hora","datetime-local",1],["descricao","Descrição","area"]]],
   frequencia: ["📋","Frequência","frequencia","criado_em",[["membro_id","Membro","@membros",1],["culto_id","Culto","@cultos",1],["presente","Presente?",SN]]],
   movimentacao: ["🔄","Movimentação","movimentacao_membros","data_movimentacao",[["membro_id","Membro","@membros",1],["tipo","Tipo",["Transferência","Desligamento","Mudança de congregação","Outro"],1],["data_movimentacao","Data","date"],["descricao","Descrição","area"]]],
@@ -67,7 +86,7 @@ const M = {
   devocionais: ["📖","Devocionais","devocionais","data_publicacao",[["titulo","Título","text",1],["conteudo","Mensagem","area",1],["data_publicacao","Data","date"],["ativo","Ativo?",SN]]]
 };
 const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"]};
-const SECRETARIA = ["membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios"];
+const SECRETARIA = ["apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios"];
 const pode = k => perfil !== "secretaria" || SECRETARIA.includes(k);
 
 async function todos(tabela, ordem = "id") {
@@ -90,22 +109,36 @@ async function entrou() {
   $("login").hidden = true; $("app").hidden = false; $("btSair").hidden = false;
   perfil = data?.active && ["secretaria","administrativo","pastor"].includes(data.role) ? data.role : null;
   if (!perfil) return tela(`<p>${error ? esc(error.message) : "Esta conta não tem acesso da equipe."}</p>`);
+  $("menu").hidden = false;
   inicio();
 }
 
+const GRUPOS = [
+  ["Pessoas", "#e8efff", ["aniversarios"]],
+  ["Cultos e agenda", "#fff3dc", ["cultos","frequencia","agenda","ministerios"]],
+  ["Cuidado pastoral", "#fde8ec", ["visitas","familias","oracao"]],
+  ["Comunicação", "#e3f6ee", ["comunicados","devocionais"]],
+  ["Administração", "#f0eafd", ["movimentacao","relatorios","backup"]]
+];
+
 async function inicio() {
-  const chaves = [...Object.keys(M), ...Object.keys(EXTRAS)].filter(pode);
-  tela(`<h2>Gestão da igreja</h2><div class="grade">${chaves.map(k => {
-    const [icone, nome] = M[k] || EXTRAS[k];
-    return `<button class="mod" onclick="abrir('${k}')"><span>${icone}</span>${nome}<em id="n_${k}"></em></button>`;
-  }).join("")}</div><p>Crianças, apresentações de bebês, carteirinhas, certificados e anexos entram na próxima fase.</p>`);
-  for (const k of ["membros","convertidos","batismos","visitantes"]) {
+  if (!perfil) return;
+  const principais = ["membros","convertidos","visitantes","batismos","apresentacoes"];
+  tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${M[k][0]}</span>${M[k][1]}<em id="n_${k}"></em></button>`).join("")}</div>${GRUPOS.map(([titulo, cor, itens]) => {
+    const chaves = itens.filter(pode);
+    return chaves.length ? `<h3>${titulo}</h3><div class="grade">${chaves.map(k => {
+      const [icone, nome] = M[k] || EXTRAS[k];
+      return `<button class="mod" style="--cor:${cor}" onclick="abrir('${k}')"><span>${icone}</span>${nome}</button>`;
+    }).join("")}</div>` : "";
+  }).join("")}`);
+  for (const k of principais) {
     const {count} = await db.from(M[k][2]).select("*", {count:"exact", head:true});
     if ($("n_" + k)) $("n_" + k).textContent = count ?? "";
   }
 }
 
 async function abrir(k) {
+  if (!perfil || !pode(k)) return;
   tela("<p>Carregando...</p>");
   try {
     if (k === "aniversarios") return await aniversarios();
@@ -199,7 +232,7 @@ async function relatorios() {
 async function backup() {
   try {
     const dados = {};
-    for (const t of [...Object.values(M).map(m => m[2]), "membros", "profiles"]) dados[t] = await todos(t);
+    for (const t of [...Object.values(M).map(m => m[2]), "membros", "profiles"]) { try { dados[t] = await todos(t); } catch (e) { if (e.code !== "PGRST205") throw e; } }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], {type:"application/json"}));
     a.download = `backup_imca_${new Date().toISOString().slice(0,10)}.json`;
@@ -218,4 +251,3 @@ entrou();
 </script>
 </body>
 </html>
-
