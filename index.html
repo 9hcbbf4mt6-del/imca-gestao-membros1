@@ -271,7 +271,8 @@ function editar(k, id, previa, ficha) {
     const v = paraCampo(valores[col], tipo), req = obr ? "required" : "";
     const ops = tipo === SN ? [["true","Sim"],["false","Não"]] : Array.isArray(tipo) ? tipo.map(o => [o,o]) : refs[tipo];
     let campo;
-    if (ops) campo = `<select name="${col}" ${req}><option value="">Selecione</option>${[...ops, ...(v && !ops.some(o => o[0] === v) ? [[v,v]] : [])].map(([val, t]) => `<option value="${esc(val)}" ${val === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+    if (tipo === "@membros") campo = campoMembro("m_" + col, (ops || []).map(o => [o[0], o[1]]), v, col, obr);
+    else if (ops) campo = `<select name="${col}" ${req}><option value="">Selecione</option>${[...ops, ...(v && !ops.some(o => o[0] === v) ? [[v,v]] : [])].map(([val, t]) => `<option value="${esc(val)}" ${val === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
     else if (tipo === "area") campo = `<textarea name="${col}" rows="4" ${req}>${esc(v)}</textarea>`;
     else campo = `<input name="${col}" type="${tipo}" value="${esc(v)}" ${tipo === "date" ? 'min="1900-01-01" max="2100-12-31"' : tipo === "number" ? 'min="1" step="1"' : ""} ${req}>`;
     return `<label>${rotulo}${campo}</label>`;
@@ -622,7 +623,7 @@ async function telaSub(tipo, id) {
   const nomeM = new Map(membros.map(m => [m.id, m.full_name]));
   tela(`<button class="bt sec" onclick="abrir('${c.pai}')">Voltar</button><h2>${c.titulo}: ${esc(pai[c.nome] || "sem nome")}</h2>
     ${tipo === "atendimentos" ? `<h3>Pessoas da família</h3>${ligados.map(l => `<p>${esc(nomeM.get(l.membro_id))} ${edita ? `<button class="bt sec" onclick="tirarDaFamilia('${l.id}','${id}')">Remover</button>` : ""}</p>`).join("") || "<p>Nenhum membro vinculado.</p>"}
-      ${edita ? `<label>Vincular membro<select id="novoMembro"><option value="">Selecione</option>${membros.filter(m => !ligados.some(l => l.membro_id === m.id)).map(m => `<option value="${m.id}">${esc(m.full_name)}</option>`).join("")}</select></label><button class="bt sec" onclick="porNaFamilia('${id}')">Vincular</button>` : ""}<h3>Histórico</h3>` : ""}
+      ${edita ? `<label>Vincular membro${campoMembro("novoMembro", membros.filter(m => !ligados.some(l => l.membro_id === m.id)).map(m => [m.id, m.full_name]))}</label><button class="bt sec" onclick="porNaFamilia('${id}')">Vincular</button>` : ""}<h3>Histórico</h3>` : ""}
     ${edita ? `<form id="fs">${c.campos.map(([col, rot, t, obr]) => {
       const req = obr ? "required" : "", ops = t === SN ? [["true","Sim"],["false","Não"]] : Array.isArray(t) ? t.map(o => [o,o]) : null;
       return `<label>${rot}${ops ? `<select name="${col}" ${req}>${ops.slice().sort((a, b) => t === SN ? (a[0] === "false" ? -1 : 1) : 0).map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>` : t === "area" ? `<textarea name="${col}" rows="3" ${req}></textarea>` : `<input name="${col}" type="${t}" value="${t === "date" ? hoje() : ""}" ${req}>`}</label>`;
@@ -641,7 +642,7 @@ async function telaSub(tipo, id) {
 }
 async function porNaFamilia(familia) {
   const membro = $("novoMembro").value;
-  if (!membro) return;
+  if (!membro) return alert("Digite o nome e toque no membro na lista.");
   const r = await db.from("familia_membros").insert({familia_id:familia, membro_id:membro});
   if (r.error) return alert("Não foi possível vincular: " + r.error.message);
   telaSub("atendimentos", familia).catch(falha);
@@ -1217,11 +1218,11 @@ async function telaMinisterio(id) {
   const meus = vinculos.filter(v => v.ministry_id === id).sort((a, b) => String(nomeM.get(a.member_id)?.full_name).localeCompare(String(nomeM.get(b.member_id)?.full_name), "pt-BR"));
   tela(`${voltaM}<h2>${esc(m.nome)}</h2><p>Responsável: ${esc(m.responsavel) || "não informado"} • ${meus.length} integrante(s)</p>
     <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
-    ${edita ? `<label>Membro<select id="mMembro"><option value="">Selecione</option>${membros.filter(x => String(x.status).toLowerCase() === "ativo" && !meus.some(v => v.member_id === x.id)).map(x => `<option value="${x.id}">${esc(x.full_name)}</option>`).join("")}</select></label><label>Função<input id="mFuncao" placeholder="Ex.: líder, músico, professor"></label><label>Desde<input type="date" id="mDesde" value="${hoje()}"></label><button class="bt" onclick="porNoMinisterio('${id}')">Vincular</button>` : ""}
+    ${edita ? `<label>Membro${campoMembro("mMembro", membros.filter(x => String(x.status).toLowerCase() === "ativo" && !meus.some(v => v.member_id === x.id)).map(x => [x.id, x.full_name]))}</label><label>Função<input id="mFuncao" placeholder="Ex.: líder, músico, professor"></label><label>Desde<input type="date" id="mDesde" value="${hoje()}"></label><button class="bt" onclick="porNoMinisterio('${id}')">Vincular</button>` : ""}
     <div class="area"><table><thead><tr><th>Nome</th><th>Função</th><th>Desde</th><th></th></tr></thead><tbody>${meus.map(v => `<tr><td>${esc(nomeM.get(v.member_id)?.full_name)}</td><td>${esc(v.function_name)}</td><td>${mostra(v.joined_at,"date")}</td><td>${edita ? `<button class="bt sec" onclick="mudarFuncao('${v.id}','${id}')">Função</button><button class="bt sec" onclick="tirarDoMinisterio('${v.id}','${id}')">Remover</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="4">Nenhum integrante.</td></tr>`}</tbody></table></div>`);
 }
 async function porNoMinisterio(id) {
-  if (!$("mMembro").value) return alert("Escolha o membro.");
+  if (!$("mMembro").value) return alert("Digite o nome e toque no membro na lista.");
   const r = await db.from("ministry_members").insert({ministry_id:id, member_id:$("mMembro").value, function_name:$("mFuncao").value.trim() || null, joined_at:$("mDesde").value || null});
   if (r.error) return alert("Não foi possível vincular: " + r.error.message);
   telaMinisterio(id).catch(falha);
@@ -1307,6 +1308,26 @@ async function gerarCentral(formato, botao) {
   botao.disabled = false;
 }
 
+/* Escolha de membro digitando as primeiras letras do nome ou do sobrenome */
+const listasMembro = {};
+function campoMembro(id, pessoas, atual, nomeCampo, obrigatorio) {
+  listasMembro[id] = pessoas;
+  const nome = pessoas.find(p => p[0] === atual)?.[1] || "";
+  return `<input id="${id}_txt" value="${esc(nome)}" placeholder="Digite as primeiras letras do nome" autocomplete="off" ${obrigatorio ? "required" : ""} oninput="procurarMembro('${id}')"><input type="hidden" id="${id}" ${nomeCampo ? `name="${nomeCampo}"` : ""} value="${esc(nome ? atual : "")}"><div id="${id}_lista"></div>`;
+}
+function procurarMembro(id) {
+  const campo = $(id + "_txt"), letras = chaveNome(campo.value).split(" ").filter(Boolean);
+  $(id).value = "";
+  campo.setCustomValidity(letras.length ? "Toque no nome na lista." : "");
+  const achados = letras.length ? listasMembro[id].filter(p => letras.every(l => chaveNome(p[1]).split(" ").some(w => w.startsWith(l)))) : [];
+  $(id + "_lista").innerHTML = achados.slice(0, 8).map(p => `<button type="button" class="bt sec" style="display:block;width:100%;text-align:left" onclick="marcarMembro('${id}','${p[0]}')">${esc(p[1])}</button>`).join("") || (letras.length ? "<p>Nenhum membro encontrado.</p>" : "");
+}
+function marcarMembro(id, membro) {
+  $(id).value = membro;
+  $(id + "_txt").value = listasMembro[id].find(p => p[0] === membro)[1];
+  $(id + "_txt").setCustomValidity("");
+  $(id + "_lista").innerHTML = "";
+}
 function contarPresenca() {
   const n = col => document.querySelectorAll(`.presenca[data-col=${col}]:checked`).length;
   $("total").textContent = `Presentes: ${n("membro_id") + n("convertido_id")} (membros: ${n("membro_id")}, novos convertidos: ${n("convertido_id")})`;
