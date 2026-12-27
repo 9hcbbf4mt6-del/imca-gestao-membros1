@@ -477,6 +477,7 @@ function paragrafo(x, partes, o) {
     linhas[linhas.length - 1].push(p);
     usado += (usado ? espaco : 0) + l;
   }
+  if (o.medir) return linhas.length;
   x.fillStyle = "#000";
   linhas.forEach((linha, i) => {
     const folga = o.larg - linha.reduce((s, p) => s + largura(p), 0);
@@ -499,6 +500,27 @@ function paragrafo(x, partes, o) {
     });
   });
 }
+/* Nome comprido: desce o versículo do modelo (mesma letra) e, se ainda faltar espaço, reduz um pouco o texto */
+function paragrafoComVersiculo(c, x, partes, o, topo, base) {
+  const k = c.width / 841.89, descida = 28;
+  const ultima = () => o.y + (paragrafo(x, partes, {...o, medir:true}) - 1) * o.linha;
+  o = {...o};
+  while (ultima() + 16 > topo + descida && o.tam > 15) { o.tam -= .5; o.linha -= .6; }
+  const dy = Math.max(0, Math.min(descida, ultima() + 16 - topo));
+  if (dy) {
+    const area = [o.x - 6, topo - 3, o.larg + 12, base - topo + 6];
+    const copia = document.createElement("canvas");
+    copia.width = area[2] * k; copia.height = area[3] * k;
+    copia.getContext("2d").drawImage(c, area[0] * k, area[1] * k, copia.width, copia.height, 0, 0, copia.width, copia.height);
+    const [r, g, b] = c.getContext("2d").getImageData(area[0] * k, area[1] * k, 1, 1).data; // cor do fundo do modelo
+    x.fillStyle = `rgb(${r},${g},${b})`; x.fillRect(...area);
+    x.globalCompositeOperation = "darken"; // não apaga a assinatura
+    x.drawImage(copia, area[0], area[1] + dy, area[2], area[3]);
+    x.globalCompositeOperation = "source-over";
+  }
+  paragrafo(x, partes, o);
+}
+
 async function certificado(tipo, r) {
   const g = r.sexo === "Masculino" ? "masculino" : r.sexo === "Feminino" ? "feminino" : null;
   if (!g) throw new Error("Informe o sexo no cadastro para escolher o modelo.");
@@ -509,12 +531,12 @@ async function certificado(tipo, r) {
   x.scale(c.width / larguraPt, c.width / larguraPt);
   let data;
   if (tipo === "membro") {
-    paragrafo(x, [[`Certificamos que ${fem ? "a serva" : "o servo"} de Cristo `], [nome, 1], [` foi oficialmente ${fem ? "recebida" : "recebido"} como membro desta igreja.`]], {fonte:"Source Serif 4", tam:21.3, x:128, y:292, larg:588, linha:29});
+    paragrafoComVersiculo(c, x, [[`Certificamos que ${fem ? "a serva" : "o servo"} de Cristo `], [nome, 1], [` foi oficialmente ${fem ? "recebida" : "recebido"} como membro desta igreja.`]], {fonte:"Source Serif 4", tam:21.3, x:128, y:292, larg:588, linha:29}, 349, 400);
     data = r.data_membro;
     x.font = '700 14.8px "Cormorant Garamond"';
     x.fillText(`Magé, ${extenso(data)}`, 198, 475, 178);
   } else if (tipo === "batismo") {
-    paragrafo(x, [[`Certifico que ${fem ? "a irmã" : "o irmão"} `], [nome, 1], [` foi ${fem ? "batizada" : "batizado"} nas águas, como determina a Palavra de Deus, no Evangelho de Mateus 28:19. Que este ato seja um marco para uma nova vida em Cristo Jesus.`]], {fonte:"Source Serif 4", negrito:true, tam:20.9, x:89, y:295, larg:656, linha:28.6});
+    paragrafoComVersiculo(c, x, [[`Certifico que ${fem ? "a irmã" : "o irmão"} `], [nome, 1], [` foi ${fem ? "batizada" : "batizado"} nas águas, como determina a Palavra de Deus, no Evangelho de Mateus 28:19. Que este ato seja um marco para uma nova vida em Cristo Jesus.`]], {fonte:"Source Serif 4", negrito:true, tam:20.9,  x:89, y:295, larg:656, linha:28.6}, fem ? 387 : 380, fem ? 438 : 432);
     data = r.data_batismo;
     x.font = '700 14.8px "Cormorant Garamond"';
     x.fillText(`Magé, ${extenso(data)}`, 166, 503, 172);
