@@ -63,6 +63,9 @@ nav span{display:block;font-size:22px}
 label.opcao{display:flex;align-items:center;gap:8px}
 label.opcao input{width:auto;margin:0}
 .conta{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media print{header,#menu,.bt:not(td .bt),input,label{display:none!important}td .bt{border:0;background:none;padding:0;color:#000}}
+.calendario{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 14px}.calendario em{font-style:normal;font-weight:700;text-align:center;font-size:12px}.dia{border:1px solid #e3e8f0;border-radius:8px;min-height:62px;padding:4px;font-size:11px;overflow:hidden}.dia.hoje{border:2px solid #c49a42}.dia span{display:block;background:#fff3dc;border-radius:4px;padding:1px 3px;margin-top:2px;overflow-wrap:anywhere}.cancelado{text-decoration:line-through;opacity:.55}
+.barras{display:flex;gap:3px;align-items:flex-end;margin-bottom:12px}.barras div{flex:1;min-width:0;text-align:center;font-size:10px}.barras i{display:block;background:#c49a42;border-radius:3px 3px 0 0;min-height:2px}.barras b,.barras small{display:block;overflow:hidden}@media print{.barras i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -82,6 +85,21 @@ label.opcao input{width:auto;margin:0}
 <nav id="menu" hidden><button onclick="inicio()"><span>🏠</span>Início</button><button onclick="abrir('membros')"><span>👥</span>Membros</button><button onclick="abrir('agenda')"><span>📅</span>Agenda</button></nav>
 
 <script>
+async function prepararCultos() {
+  const {error} = await db.from("cultos").select("tipo").limit(1);
+  if (!error && !M.cultos[4].some(c => c[0] === "tipo")) M.cultos[4].splice(1, 0, ["tipo","Tipo de culto",["Domingo","Oração","Estudo bíblico","Santa Ceia","Jovens","Mulheres","Homens","Crianças","Especial","Outro"]]);
+}
+async function excluirCulto(id) {
+  const c = lista.find(r => r.id === id);
+  if (!c) return;
+  const {count, error} = await db.from("frequencia").select("*", {count:"exact", head:true}).eq("culto_id", id);
+  if (error) return alert("Não foi possível conferir a frequência: " + error.message);
+  if (count) return alert("Este culto tem frequência registrada e não pode ser excluído, para não perder o histórico.");
+  if (!confirm(`Excluir o culto "${c.titulo}" (${mostra(c.data_culto,"datetime-local")})?`)) return;
+  const r = await db.from("cultos").delete().eq("id", id).select("id");
+  if (r.error || !r.data?.length) return alert("Não foi possível excluir" + (r.error ? ": " + r.error.message : "."));
+  abrir("cultos");
+}
 const guardado = (area, fn, ...args) => { try { return window[area][fn](...args); } catch { return null; } };
 const sessao = {
   getItem: k => guardado("sessionStorage","getItem",k) ?? guardado("localStorage","getItem",k),
@@ -104,22 +122,23 @@ const M = {
   membros: ["👥","Membros","members","full_name",[["numero","Número de membro","number"],["full_name","Nome completo","text",1],["phone","Telefone","tel"],["birth_date","Nascimento","date"],["sexo","Sexo",["Feminino","Masculino"],1],["cargo","Cargo atual","text"],["status","Situação",["ativo","inativo"],1],["data_membro","Membro desde","date"],["cpf","CPF","text"],["naturalidade","Natural do estado","text"],["nacionalidade","Nacionalidade","text"],["nome_pai","Nome do pai","text"],["nome_mae","Nome da mãe","text"],["marital_status","Estado civil",["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)","União estável","Mora junto"]],["data_uniao","Data da união","date"],["nome_conjuge","Nome do cônjuge","text"],["profissao","Profissão","text"],["escolaridade","Escolaridade","text"],["address","Endereço","text"],["bairro","Bairro","text"],["municipio","Município","text"],["cep","CEP","text"],["email","E-mail","email"],["data_batismo","Data do batismo","date"],["came_from_other_church","Veio de outra igreja?",SN],["previous_church","Igreja anterior","text"],["had_role","Já exerceu cargo?",SN],["previous_role","Cargo anterior","text"],["notes","Observações","area"]]],
   convertidos: ["🌱","Novos convertidos","novos_convertidos","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_conversao","Data da conversão","date"],["acompanhado","Em acompanhamento?",SN],["observacoes","Observações","area"]]],
   batismos: ["💧","Batismos","batismos","nome",[["nome","Nome","text",1],["sexo","Sexo",["Feminino","Masculino"],1],["data_batismo","Data do batismo","date"],["observacoes","Observações","area"]]],
-  visitantes: ["🤝","Visitantes","visitantes","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_visita","Data da visita","date"],["retornou","Retornou?",SN],["observacoes","Observações","area"]]],
+  visitantes: ["🤝","Visitantes","visitantes","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_visita","Data da visita","date"],["retornou","Retornou?",SN],["quer_acompanhamento","Deseja acompanhamento?",SN],["encaminhado_pastor","Encaminhar ao Pastor?",SN],["observacoes","Observações","area"]]],
   apresentacoes: ["👶","Apresentação de bebês","apresentacoes_bebes","data_apresentacao",[["nome","Nome do bebê","text",1],["sexo","Sexo",["Feminino","Masculino"],1],["data_nascimento","Nascimento","date",1],["nome_mae","Nome da mãe","text"],["nome_pai","Nome do pai","text"],["data_apresentacao","Data da apresentação","date",1],["observacoes","Observações","area"]]],
   cultos: ["🕊️","Cultos","cultos","data_culto",[["titulo","Culto","text",1],["data_culto","Data e hora","datetime-local",1],["descricao","Descrição","area"]]],
   frequencia: ["📋","Frequência","frequencia","criado_em",[["membro_id","Membro","@membros",1],["culto_id","Culto","@cultos",1],["presente","Presente?",SN]]],
-  movimentacao: ["🔄","Movimentação","movimentacao_membros","data_movimentacao",[["membro_id","Membro","@membros",1],["tipo","Tipo",["Transferência","Desligamento","Mudança de congregação","Outro"],1],["data_movimentacao","Data","date"],["descricao","Descrição","area"]]],
+  movimentacao: ["🔄","Movimentação","movimentacao_membros","data_movimentacao",[["membro_id","Membro","@membros",1],["tipo","Tipo",["Entrada de novo membro","Transferência de outra igreja","Transferência para outra igreja","Desligamento","Mudança de situação","Mudança de congregação","Outro"],1],["data_movimentacao","Data","date"],["motivo","Motivo","text"],["responsavel","Responsável","text"],["descricao","Descrição","area"]]],
   ministerios: ["⛪","Ministérios","ministerios","nome",[["nome","Ministério","text",1],["responsavel","Responsável","text"],["ativo","Ativo?",SN],["descricao","Descrição","area"]]],
-  agenda: ["📅","Agenda","agenda","inicio",[["titulo","Evento","text",1],["inicio","Início","datetime-local",1],["fim","Fim","datetime-local"],["local","Local","text"],["descricao","Descrição","area"]]],
-  visitas: ["🏠","Visitas pastorais","visitas_pastorais","data_visita",[["membro_id","Membro","@membros"],["data_visita","Data e hora","datetime-local"],["endereco","Endereço","text"],["observacoes","Observações","area"]]],
+  agenda: ["📅","Agenda","agenda","inicio",[["titulo","Evento","text",1],["inicio","Início","datetime-local",1],["fim","Fim","datetime-local"],["local","Local","text"],["responsavel","Responsável","text"],["descricao","Descrição","area"]]],
+  visitas: ["🏠","Visitas pastorais","visitas_pastorais","data_visita",[["membro_id","Membro","@membros"],["data_visita","Data e hora","datetime-local"],["situacao","Situação",["agendada","realizada","pendente"],1],["familia_id","Ou família acompanhada","@familias"],["endereco","Endereço","text"],["responsavel","Responsável","text"],["motivo","Motivo da visita","area"],["observacoes","Observações","area"]]],
   familias: ["❤️","Acompanhamento familiar","acompanhamento_familiar","nome_familia",[["nome_familia","Família","text",1],["endereco","Endereço","text"],["cesta_basica","Recebe cesta básica?",SN],["observacoes","Observações","area"]]],
-  oracao: ["🙏","Pedidos de oração","pedidos_oracao","criado_em",[["nome","Nome","text"],["pedido","Pedido","area",1],["data_pedido","Data","date"],["status","Situação","text"]]],
-  comunicados: ["📢","Comunicados","comunicados","criado_em",[["titulo","Título","text",1],["mensagem","Mensagem","area",1],["ativo","Ativo?",SN]]],
-  devocionais: ["📖","Devocionais","devocionais","data_publicacao",[["titulo","Título","text",1],["conteudo","Mensagem","area",1],["data_publicacao","Data","date"],["ativo","Ativo?",SN]]]
+  oracao: ["🙏","Pedidos de oração","pedidos_oracao","criado_em",[["nome","Nome","text"],["pedido","Pedido","area",1],["data_pedido","Data","date"],["status","Situação",["pendente","em acompanhamento","concluído"],1]]],
+  comunicados: ["📢","Comunicados","comunicados","criado_em",[["titulo","Título","text",1],["mensagem","Mensagem","area",1],["data_publicacao","Data de publicação","date"],["ativo","Ativo? (Não = arquivado)",SN]]],
+  devocionais: ["📖","Devocionais","devocionais","data_publicacao",[["titulo","Título","text",1],["versiculo","Versículo bíblico","text"],["conteudo","Mensagem e reflexão","area",1],["data_publicacao","Data","date"],["ativo","Ativo?",SN]]]
 };
-const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas"]};
+const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas"], painel:["📈","Crescimento"]};
 const SECRETARIA = ["apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados","fichas"];
 const pode = k => perfil !== "secretaria" || SECRETARIA.includes(k);
+const podeEditar = k => perfil !== "pastor" || ["visitas","familias","oracao"].includes(k);
 
 async function todos(tabela, ordem = "id") {
   let tudo = [];
@@ -143,6 +162,7 @@ async function entrou() {
   perfil = data?.active && ["secretaria","administrativo","pastor"].includes(data.role) ? data.role : null;
   if (!perfil) return tela(`<p>${error ? esc(error.message) : "Esta conta não tem acesso da equipe."}</p>`);
   $("menu").hidden = false;
+  await prepararCultos().catch(() => {});
   inicio();
 }
 
@@ -151,13 +171,13 @@ const GRUPOS = [
   ["Cultos e agenda", "#fff3dc", ["cultos","frequencia","agenda","ministerios"]],
   ["Cuidado pastoral", "#fde8ec", ["visitantes","visitas","familias","oracao"]],
   ["Comunicação", "#e3f6ee", ["comunicados","devocionais"]],
-  ["Administração", "#f0eafd", ["movimentacao","relatorios","modelos","backup"]]
+  ["Administração", "#f0eafd", ["movimentacao","painel","relatorios","modelos","backup"]]
 ];
 
 async function inicio() {
   if (!perfil) return;
   const principais = ["membros","batismos","aniversarios","apresentacoes","fichas","convertidos"];
-  tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${(M[k]||EXTRAS[k])[0]}</span>${(M[k]||EXTRAS[k])[1]}<em id="n_${k}"></em></button>`).join("")}</div><div id="painelNiver"></div>${GRUPOS.map(([titulo, cor, itens]) => {
+  tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${(M[k]||EXTRAS[k])[0]}</span>${(M[k]||EXTRAS[k])[1]}<em id="n_${k}"></em></button>`).join("")}</div><input id="busca" placeholder="🔍 Buscar membro pelo nome" oninput="buscarMembro(this.value)" autocomplete="off"><div id="achados"></div><div id="painelVisitas"></div><div id="painelAgenda"></div><div id="painelNiver"></div>${GRUPOS.map(([titulo, cor, itens]) => {
     const chaves = itens.filter(pode);
     return chaves.length ? `<h3>${titulo}</h3><div class="grade">${chaves.map(k => {
       const [icone, nome] = M[k] || EXTRAS[k];
@@ -169,6 +189,9 @@ async function inicio() {
     if ($("n_aniversarios")) $("n_aniversarios").textContent = t.filter(m => +(m.birth_date || "").slice(5,7) === mes).length;
   }).catch(() => {});
   painelNiver();
+  painelAgenda();
+  painelVisitas();
+  buscaCache = null;
   for (const k of principais.filter(k => M[k])) {
     const {count} = await db.from(M[k][2]).select("*", {count:"exact", head:true});
     if ($("n_" + k)) $("n_" + k).textContent = count ?? "";
@@ -182,17 +205,21 @@ async function abrir(k) {
     if (k === "modelos") return await telaModelos();
     if (k === "fichas") return await telaFichas();
     if (k === "frequencia") return await telaFrequencia();
+    if (k === "agenda") return await telaAgenda();
+    if (k === "painel") return await painelCrescimento();
     if (k === "aniversarios") return await aniversarios();
     if (k === "relatorios") return await relatorios();
-    if (k === "backup") return tela(`${voltar}<h2>Backup</h2><button class="bt" onclick="backup()">Baixar backup</button>`);
+    if (k === "backup") return await telaBackup();
     const [, , tabela, ordem, campos] = M[k];
     refs = {};
     if (campos.some(c => c[2] === "@membros")) refs["@membros"] = (await todos("members","full_name")).map(m => [m.id, m.full_name]);
     if (campos.some(c => c[2] === "@cultos")) refs["@cultos"] = (await todos("cultos","data_culto")).map(c => [c.id, `${c.titulo} (${mostra(c.data_culto,"datetime-local")})`]);
+    if (campos.some(c => c[2] === "@familias")) refs["@familias"] = (await todos("acompanhamento_familiar","nome_familia")).map(f => [f.id, f.nome_familia]);
     lista = await todos(tabela, ordem);
     if (k === "membros") lista.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity) || 0);
+    if (k === "cultos") lista.reverse();
     selecionados.clear();
-    tela(`${voltar}<h2>${M[k][1]}</h2><button class="bt" onclick="editar('${k}')">Novo registro</button>${k === "membros" ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF (uma ou várias)<input type="file" accept="application/pdf" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
+    tela(`${voltar}<h2>${M[k][1]}</h2>${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF (uma ou várias)<input type="file" accept="application/pdf" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
       <input placeholder="Pesquisar" oninput="filtrar('${k}',this.value)">
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
@@ -217,7 +244,7 @@ function filtrar(k, busca) {
   $("linhas").innerHTML = lista.map(r => {
     const texto = campos.map(c => mostra(r[c[0]], c[2])).join(" ").toLowerCase();
     if (!texto.includes(busca.toLowerCase())) return "";
-    return `<tr>${campos.slice(0, k === "membros" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">Editar</button>${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button><button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+    return `<tr>${campos.slice(0, k === "membros" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="5">Nenhum registro encontrado.</td></tr>`;
 }
 
@@ -242,8 +269,13 @@ function editar(k, id, previa, ficha) {
     return `<label>${rotulo}${campo}</label>`;
   }).join("")}${k === "membros" ? `<label>Foto${ficha?.foto ? ` (já veio da ficha; escolha outra só se quiser trocar)<img src="${URL.createObjectURL(ficha.foto)}" alt="Foto da ficha" style="display:block;max-width:140px;margin:6px 0">` : ""}<input type="file" name="foto" accept="image/jpeg,image/png"></label>` : ""}<button class="bt">Salvar</button><button type="button" class="bt sec" onclick="abrir('${k}')">Cancelar</button><p class="msg" id="msg"></p></form>`);
 
+  if (!podeEditar(k)) {
+    $("f").querySelectorAll("input,select,textarea").forEach(c => c.disabled = true);
+    $("f").querySelector(".bt:not(.sec)").remove();
+  }
   $("f").onsubmit = async e => {
     e.preventDefault();
+    if (!podeEditar(k)) return;
     const dados = {};
     for (const [col, , tipo] of campos) {
       const v = e.target.elements[col].value.trim();
@@ -269,6 +301,10 @@ function editar(k, id, previa, ficha) {
         const atual = await db.from(tabela).update({photo_url:caminho}).eq("id", salvo.id);
         if (atual.error) throw atual.error;
       } catch (err) { alert("O cadastro foi salvo, mas a foto não: " + err.message); }
+    }
+    if (k === "movimentacao" && !reg && salvo.membro_id && ["Transferência para outra igreja","Desligamento"].includes(salvo.tipo) && confirm("Marcar este membro como INATIVO? Ele sai do total de membros ativos e perde o acesso à área do membro. O cadastro continua guardado.")) {
+      const r = await db.from("members").update({status:"inativo", updated_at:new Date().toISOString()}).eq("id", salvo.membro_id).select("id");
+      if (r.error || !r.data?.length) alert("A movimentação foi salva, mas o membro não foi inativado. Altere a situação no cadastro.");
     }
     if (DOCS[k]) return documentos(k, salvo.id);
     abrir(k);
@@ -436,24 +472,155 @@ async function aniversarios(passo) {
   mostrarFotos();
 }
 
-async function relatorios() {
-  const linhas = [];
-  for (const k of Object.keys(M).filter(pode)) {
-    const {count, error} = await db.from(M[k][2]).select("*", {count:"exact", head:true});
-    linhas.push(`<tr><td>${M[k][1]}</td><td>${error ? "Indisponível" : count}</td></tr>`);
-  }
-  tela(`${voltar}<h2>Relatórios</h2><table>${linhas.join("")}</table>`);
+async function relatorios(de, ate) {
+  de = de || hoje().slice(0,8) + "01";
+  ate = ate || hoje();
+  tela("<p>Carregando...</p>");
+  const [membros, convertidos, batismos, apresentacoes, visitantes, cultos, freq, movs] = await Promise.all([todos("members","full_name"), todos("novos_convertidos","nome"), todos("batismos","nome"), todos("apresentacoes_bebes","data_apresentacao"), todos("visitantes","nome"), todos("cultos","data_culto"), todos("frequencia","criado_em"), todos("movimentacao_membros","data_movimentacao")]);
+  const dentro = v => !!v && v >= de && v <= ate;
+  const nomeMembro = new Map(membros.map(m => [m.id, m.full_name]));
+  const ativosL = membros.filter(m => String(m.status || "").toLowerCase() === "ativo");
+  const meses = new Set();
+  for (let d = new Date(de + "T12:00:00"); d.toLocaleDateString("en-CA").slice(0,7) <= ate.slice(0,7) && meses.size < 1200; d.setMonth(d.getMonth() + 1, 1)) meses.add(d.toLocaleDateString("en-CA").slice(5,7));
+  const niverL = ativosL.filter(m => m.birth_date && meses.has(m.birth_date.slice(5,7))).sort((a, b) => a.birth_date.slice(5).localeCompare(b.birth_date.slice(5)));
+  const cultosP = cultos.filter(c => dentro(diaDoCulto(c)));
+  const idsC = new Set(cultosP.map(c => c.id));
+  const regs = freq.filter(f => idsC.has(f.culto_id));
+  const pres = regs.filter(f => f.presente).length;
+  const novosM = membros.filter(m => dentro(m.data_membro));
+  const secoes = [
+    ["Membros que entraram (crescimento)", novosM.map(m => [m.full_name, mostra(m.data_membro,"date")])],
+    ["Novos convertidos", convertidos.filter(r => dentro(r.data_conversao)).map(r => [r.nome, mostra(r.data_conversao,"date")])],
+    ["Batismos", batismos.filter(r => dentro(r.data_batismo)).map(r => [r.nome, mostra(r.data_batismo,"date")])],
+    ["Apresentações de crianças", apresentacoes.filter(r => dentro(r.data_apresentacao)).map(r => [r.nome, mostra(r.data_apresentacao,"date")])],
+    ["Visitantes", visitantes.filter(r => dentro(r.data_visita)).map(r => [r.nome, mostra(r.data_visita,"date")])],
+    ["Movimentação de membros", movs.filter(r => dentro(r.data_movimentacao)).map(r => [`${nomeMembro.get(r.membro_id) || "Sem nome"} (${r.tipo})`, mostra(r.data_movimentacao,"date")])],
+    ["Aniversariantes (meses do período)", niverL.map(m => [m.full_name, m.birth_date.slice(5).split("-").reverse().join("/")])]
+  ];
+  const resumo = [["Membros ativos hoje", ativosL.length], ...secoes.map(([t, l]) => [t, l.length]), ["Cultos no período", cultosP.length], ["Participação nos cultos com chamada", regs.length ? Math.round(100 * pres / regs.length) + "%" : "sem chamada"]];
+  tela(`${voltar}<h2>Relatórios</h2>
+    <label>De<input type="date" id="rDe" value="${de}"></label><label>Até<input type="date" id="rAte" value="${ate}"></label>
+    <button class="bt" onclick="relatorios($('rDe').value, $('rAte').value).catch(falha)">Mostrar</button>
+    <button class="bt sec" onclick="relatorios().catch(falha)">Este mês</button>
+    <button class="bt sec" onclick="relatorios(hoje().slice(0,4)+'-01-01', hoje().slice(0,4)+'-12-31').catch(falha)">Este ano</button>
+    <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+    <p><b>Igreja Missionária Casa de Adoração • ${mostra(de,"date")} a ${mostra(ate,"date")}</b></p>
+    <div class="area"><table><tbody>${resumo.map(([t, n]) => `<tr><td>${t}</td><td><b>${n}</b></td></tr>`).join("")}</tbody></table></div>
+    ${secoes.filter(x => x[1].length).map(([t, l]) => `<h3>${t}</h3><div class="area"><table><tbody>${l.map(([n, d]) => `<tr><td>${esc(n)}</td><td>${d}</td></tr>`).join("")}</tbody></table></div>`).join("")}`);
 }
 
 async function backup() {
   try {
     const dados = {};
-    for (const t of [...Object.values(M).map(m => m[2]), "membros", "profiles"]) { try { dados[t] = await todos(t); } catch (e) { if (e.code !== "PGRST205") throw e; } }
+    const tabelas = new Set([...Object.values(M).map(m => m[2]), "membros", "profiles", "retornos_visitantes", "familia_membros", "familia_atendimentos", "oracao_historico", "documentos_emitidos", "envios_aniversario", "ministries", "ministry_members"]);
+    for (const t of tabelas) { if (perfil === "secretaria") break; try { dados[t] = await todos(t); } catch (e) { if (e.code !== "PGRST205") throw e; } }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], {type:"application/json"}));
-    a.download = `backup_imca_${new Date().toISOString().slice(0,10)}.json`;
+    a.download = `backup_imca_${hoje()}.json`;
     a.click();
+    const {data:{user}} = await db.auth.getUser();
+    const {data: p} = await db.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+    const r = await db.from("backups").insert({feito_por_nome:p?.full_name || user.email});
+    if (r.error) alert("O arquivo foi gerado, mas a data não foi registrada: " + r.error.message);
+    telaBackup().catch(falha);
   } catch (e) { alert("Backup não concluído: " + e.message); }
+}
+async function telaBackup() {
+  const feitos = await todos("backups","feito_em");
+  const u = feitos.sort((a, b) => b.feito_em.localeCompare(a.feito_em))[0];
+  tela(`${voltar}<h2>Backup</h2><p><b>Último backup:</b> ${u ? esc(mostra(u.feito_em,"datetime-local")) + " por " + esc(u.feito_por_nome) : "nenhum registrado"}</p>
+    <button class="bt" onclick="backup()">Baixar backup dos dados</button>
+    <p>O arquivo leva os dados dos cadastros. Fotos, anexos e modelos ainda não vão junto. Guarde o arquivo em local seguro, pois tem dados pessoais.</p>`);
+}
+
+/* ===== Retornos, atendimentos das famílias e histórico de oração ===== */
+const SUB = {
+  retornos: {titulo:"Retornos", pai:"visitantes", nome:"nome", tabela:"retornos_visitantes", chave:"visitante_id", campos:[["data","Data","date",1],["observacoes","Observações","area"]]},
+  atendimentos: {titulo:"Atendimentos", pai:"familias", nome:"nome_familia", tabela:"familia_atendimentos", chave:"familia_id", campos:[["data","Data","date",1],["tipo","Tipo",["Atendimento","Cesta básica","Necessidade"],1],["descricao","Descrição","area"],["responsavel","Responsável","text"],["pendente","Ficou pendente?",SN]]},
+  oracao: {titulo:"Acompanhamento do pedido", pai:"oracao", nome:"nome", tabela:"oracao_historico", chave:"pedido_id", campos:[["data","Data","date",1],["anotacao","Anotação","area",1],["responsavel","Responsável","text"]]}
+};
+async function telaSub(tipo, id) {
+  const c = SUB[tipo], edita = podeEditar(c.pai);
+  tela("<p>Carregando...</p>");
+  const {data: pai, error} = await db.from(M[c.pai][2]).select("*").eq("id", id).single();
+  if (error) return falha(error);
+  const itens = (await todos(c.tabela, "data")).filter(x => x[c.chave] === id).sort((a, b) => b.data.localeCompare(a.data));
+  let membros = [], ligados = [];
+  if (tipo === "atendimentos") [membros, ligados] = await Promise.all([todos("members","full_name"), todos("familia_membros")]);
+  ligados = ligados.filter(x => x.familia_id === id);
+  const nomeM = new Map(membros.map(m => [m.id, m.full_name]));
+  tela(`<button class="bt sec" onclick="abrir('${c.pai}')">Voltar</button><h2>${c.titulo}: ${esc(pai[c.nome] || "sem nome")}</h2>
+    ${tipo === "atendimentos" ? `<h3>Pessoas da família</h3>${ligados.map(l => `<p>${esc(nomeM.get(l.membro_id))} ${edita ? `<button class="bt sec" onclick="tirarDaFamilia('${l.id}','${id}')">Remover</button>` : ""}</p>`).join("") || "<p>Nenhum membro vinculado.</p>"}
+      ${edita ? `<label>Vincular membro<select id="novoMembro"><option value="">Selecione</option>${membros.filter(m => !ligados.some(l => l.membro_id === m.id)).map(m => `<option value="${m.id}">${esc(m.full_name)}</option>`).join("")}</select></label><button class="bt sec" onclick="porNaFamilia('${id}')">Vincular</button>` : ""}<h3>Histórico</h3>` : ""}
+    ${edita ? `<form id="fs">${c.campos.map(([col, rot, t, obr]) => {
+      const req = obr ? "required" : "", ops = t === SN ? [["true","Sim"],["false","Não"]] : Array.isArray(t) ? t.map(o => [o,o]) : null;
+      return `<label>${rot}${ops ? `<select name="${col}" ${req}>${ops.slice().sort((a, b) => t === SN ? (a[0] === "false" ? -1 : 1) : 0).map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>` : t === "area" ? `<textarea name="${col}" rows="3" ${req}></textarea>` : `<input name="${col}" type="${t}" value="${t === "date" ? hoje() : ""}" ${req}>`}</label>`;
+    }).join("")}<button class="bt">Registrar</button><p class="msg" id="msg"></p></form>` : ""}
+    <div class="area"><table><tbody>${itens.map(x => `<tr><td><b>${mostra(x.data,"date")}</b>${x.tipo ? " • " + esc(x.tipo) : ""}${x.pendente ? " • ⚠️ PENDENTE" : ""}<br>${esc(x.descricao || x.anotacao || x.observacoes || "")}${x.responsavel ? "<br><small>Responsável: " + esc(x.responsavel) + "</small>" : ""}</td><td>${x.pendente && edita ? `<button class="bt sec" onclick="resolver('${x.id}','${id}')">Resolvido</button>` : ""}</td></tr>`).join("") || "<tr><td>Nenhum registro.</td></tr>"}</tbody></table></div>`);
+  if (edita) $("fs").onsubmit = async e => {
+    e.preventDefault();
+    const dados = {[c.chave]:id};
+    for (const [col, , t] of c.campos) { const v = e.target.elements[col].value.trim(); if (v !== "") dados[col] = t === SN ? v === "true" : v; }
+    const botao = e.target.querySelector(".bt");
+    botao.disabled = true;
+    const r = await db.from(c.tabela).insert(dados);
+    if (r.error) { botao.disabled = false; return $("msg").textContent = "Não foi possível salvar: " + r.error.message; }
+    telaSub(tipo, id).catch(falha);
+  };
+}
+async function porNaFamilia(familia) {
+  const membro = $("novoMembro").value;
+  if (!membro) return;
+  const r = await db.from("familia_membros").insert({familia_id:familia, membro_id:membro});
+  if (r.error) return alert("Não foi possível vincular: " + r.error.message);
+  telaSub("atendimentos", familia).catch(falha);
+}
+async function tirarDaFamilia(ligacao, familia) {
+  if (!confirm("Remover esta pessoa da família? O cadastro dela não é apagado.")) return;
+  const r = await db.from("familia_membros").delete().eq("id", ligacao);
+  if (r.error) return alert("Não foi possível remover: " + r.error.message);
+  telaSub("atendimentos", familia).catch(falha);
+}
+async function resolver(item, familia) {
+  const r = await db.from("familia_atendimentos").update({pendente:false}).eq("id", item);
+  if (r.error) return alert("Não foi possível alterar: " + r.error.message);
+  telaSub("atendimentos", familia).catch(falha);
+}
+
+/* ===== Busca rápida, visitas pendentes e painel de crescimento ===== */
+let buscaCache = null;
+async function buscarMembro(texto) {
+  const area = $("achados"), q = chaveNome(texto);
+  if (!q) return area.innerHTML = "";
+  try {
+    buscaCache = buscaCache || todos("members","full_name");
+    const membros = await buscaCache;
+    if ($("busca").value !== texto) return;
+    lista = membros;
+    const lst = membros.filter(m => chaveNome(m.full_name).includes(q)).slice(0, 8);
+    area.innerHTML = lst.map(m => `<p><b>${esc(m.full_name)}</b>${String(m.status).toLowerCase() === "inativo" ? " (inativo)" : ""}<br><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha</button><button class="bt" onclick="documentos('membros','${m.id}')">Documentos</button><button class="bt sec" onclick="telaAnexos('${m.id}')">Anexos</button></p>`).join("") || "<p>Nenhum membro encontrado.</p>";
+  } catch (e) { buscaCache = null; area.innerHTML = `<p class="msg">${esc(e.message)}</p>`; }
+}
+async function painelVisitas() {
+  if (!pode("visitas")) return;
+  try {
+    const t = await todos("visitas_pastorais","data_visita");
+    const n = t.filter(v => v.situacao === "pendente" || (v.situacao === "agendada" && v.data_visita && new Date(v.data_visita) < new Date())).length;
+    if (n && $("painelVisitas")) $("painelVisitas").innerHTML = `<button class="bt sec" onclick="abrir('visitas')">⚠️ ${n} visita(s) pastoral(is) pendente(s)</button>`;
+  } catch {}
+}
+async function painelCrescimento() {
+  const [membros, batismos, convertidos, visitantes] = await Promise.all([todos("members","full_name"), todos("batismos","nome"), todos("novos_convertidos","nome"), todos("visitantes","nome")]);
+  const ativosN = membros.filter(m => String(m.status || "").toLowerCase() === "ativo").length;
+  const meses = [...Array(12)].map((_, i) => { const d = new Date(hoje().slice(0,7) + "-15T12:00:00"); d.setMonth(d.getMonth() - 11 + i); return d.toLocaleDateString("en-CA").slice(0,7); });
+  const series = [["Novos membros", membros, "data_membro"], ["Batismos", batismos, "data_batismo"], ["Novos convertidos", convertidos, "data_conversao"], ["Visitantes", visitantes, "data_visita"]];
+  tela(`${voltar}<h2>Painel de crescimento</h2><button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+    <div class="area"><table><tbody>${[["Membros ativos", ativosN], ["Membros cadastrados", membros.length], ["Batismos", batismos.length], ["Novos convertidos", convertidos.length], ["Visitantes", visitantes.length]].map(([t, n]) => `<tr><td>${t}</td><td><b>${n}</b></td></tr>`).join("")}</tbody></table></div>
+    <h3>Últimos 12 meses</h3>${series.map(([titulo, dados, col]) => {
+      const v = meses.map(m => dados.filter(x => String(x[col] || "").startsWith(m)).length), max = Math.max(1, ...v);
+      return `<h4>${titulo}: ${v.reduce((a, b) => a + b, 0)}</h4><div class="barras">${v.map((n, i) => `<div><b>${n || ""}</b><i style="height:${Math.round(60 * n / max)}px"></i><small>${meses[i].slice(5)}/${meses[i].slice(2,4)}</small></div>`).join("")}</div>`;
+    }).join("")}
+    <p><small>Contagem pela data informada em cada cadastro.</small></p>`);
 }
 
 /* ===== Documentos (carteirinha PNG e certificados PDF) ===== */
@@ -698,6 +865,7 @@ async function telaFichas() {
     <h3>Cadastrar fichas de membro preenchidas</h3>
     <p>Salve as fichas recebidas no computador e escolha uma ou várias.</p>
     <label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF<input type="file" accept="application/pdf" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>`);
+  if (!podeEditar("fichas")) $("app").querySelectorAll("label").forEach(l => l.remove());
   for (const [t, f] of Object.entries(FICHAS)) if (tem(t)) envioZap($("zap_" + t), {caminho:`envios/ficha/${f.arquivo}`, nome:f.nome, telefone:"", texto:f.texto});
 }
 async function guardarFicha(t, input) {
@@ -726,6 +894,8 @@ async function telaFrequencia(cultoId) {
   tela(`${voltar}<h2>Frequência</h2>
     <label>Culto<select id="culto" onchange="telaFrequencia(this.value).catch(falha)">${cultos.map(c => `<option value="${c.id}" ${c.id === atual ? "selected" : ""}>${esc(c.titulo)} (${esc(mostra(c.data_culto,"datetime-local"))})</option>`).join("")}</select></label>
     <button class="bt sec" onclick="editar('cultos')">Novo culto</button>
+    <button class="bt sec" onclick="relatorioFrequencia().catch(falha)">📊 Relatório de frequência</button>
+    <p>Marque quem veio. Ao salvar, quem ficar desmarcado é registrado como falta.</p>
     <input placeholder="Pesquisar nome" oninput="procurarPresenca(this.value)">
     <p><b id="total"></b></p>
     <div id="nomes"><h3>Membros</h3>${ativos.map(m => caixa("membro_id", m.id, m.full_name)).join("") || "<p>Nenhum membro ativo.</p>"}
@@ -736,6 +906,7 @@ async function telaFrequencia(cultoId) {
   const antes = new Map((marcados || []).map(f => [f.membro_id || f.convertido_id, f]));
   document.querySelectorAll(".presenca").forEach(c => c.checked = !!antes.get(c.value)?.presente);
   contarPresenca();
+  if (!podeEditar("frequencia")) { document.querySelectorAll(".presenca").forEach(c => c.disabled = true); $("salvarFreq").remove(); document.querySelector('[onclick="editar(\'cultos\')"]')?.remove(); return; }
   $("salvarFreq").disabled = false;
   $("salvarFreq").onclick = async e => {
     const botao = e.target;
@@ -743,7 +914,7 @@ async function telaFrequencia(cultoId) {
     const novos = [], mudados = [];
     document.querySelectorAll(".presenca").forEach(c => {
       const f = antes.get(c.value);
-      if (!f && c.checked) novos.push({culto_id:atual, membro_id:null, convertido_id:null, [c.dataset.col]:c.value, presente:true});
+      if (!f) novos.push({culto_id:atual, membro_id:null, convertido_id:null, [c.dataset.col]:c.value, presente:c.checked});
       else if (f && !!f.presente !== c.checked) mudados.push({f, presente:c.checked});
     });
     let erro = null;
@@ -760,6 +931,92 @@ async function telaFrequencia(cultoId) {
     botao.disabled = false;
     $("msg").textContent = erro ? "Não foi possível salvar: " + erro.message : "✅ Frequência salva.";
   };
+}
+const diaDoCulto = c => c.data_culto ? new Date(c.data_culto).toLocaleDateString("en-CA") : "";
+let freqDados = null;
+async function relatorioFrequencia(de, ate) {
+  de = de || hoje().slice(0,8) + "01";
+  ate = ate || hoje();
+  tela("<p>Carregando...</p>");
+  const [cultos, registros, membros, convertidos] = await Promise.all([todos("cultos","data_culto"), todos("frequencia","criado_em"), todos("members","full_name"), todos("novos_convertidos","nome")]);
+  const nomes = new Map([...membros.map(m => [m.id, m.full_name]), ...convertidos.map(c => [c.id, c.nome + " (novo convertido)"])]);
+  const noPeriodo = cultos.filter(c => diaDoCulto(c) >= de && diaDoCulto(c) <= ate);
+  const ids = new Set(noPeriodo.map(c => c.id));
+  const regs = registros.filter(f => ids.has(f.culto_id));
+  const porCulto = noPeriodo.map(c => ({c, p: regs.filter(f => f.culto_id === c.id && f.presente).length, f: regs.filter(f => f.culto_id === c.id && !f.presente).length})).filter(x => x.p + x.f);
+  const pessoas = new Map();
+  for (const f of regs) {
+    const id = f.membro_id || f.convertido_id, x = pessoas.get(id) || {id, p:0, f:0};
+    x[f.presente ? "p" : "f"]++;
+    pessoas.set(id, x);
+  }
+  const lst = [...pessoas.values()].sort((a, b) => String(nomes.get(a.id)).localeCompare(String(nomes.get(b.id)), "pt-BR"));
+  const soma = porCulto.reduce((a, x) => a + x.p, 0), total = porCulto.reduce((a, x) => a + x.p + x.f, 0);
+  freqDados = {cultos: noPeriodo, regs, nomes, de, ate};
+  const pct = (p, f) => Math.round(100 * p / (p + f)) + "%";
+  tela(`<button class="bt sec" onclick="telaFrequencia().catch(falha)">Voltar</button><h2>Relatório de frequência</h2>
+    <label>De<input type="date" id="rfDe" value="${de}"></label><label>Até<input type="date" id="rfAte" value="${ate}"></label>
+    <button class="bt" onclick="relatorioFrequencia($('rfDe').value, $('rfAte').value).catch(falha)">Mostrar</button>
+    <button class="bt sec" onclick="relatorioFrequencia().catch(falha)">Este mês</button>
+    <button class="bt sec" onclick="relatorioFrequencia(hoje().slice(0,4)+'-01-01', hoje().slice(0,4)+'-12-31').catch(falha)">Este ano</button>
+    <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+    <p><b>Período: ${mostra(de,"date")} a ${mostra(ate,"date")}</b></p>
+    ${porCulto.length ? `<p>Cultos com chamada: <b>${porCulto.length}</b> • Média de presentes: <b>${Math.round(soma / porCulto.length)}</b> • Participação: <b>${Math.round(100 * soma / total)}%</b></p>
+    <h3>Por culto</h3><div class="area"><table><thead><tr><th>Culto</th><th>Presentes</th><th>Faltas</th></tr></thead><tbody>${porCulto.map(x => `<tr><td>${esc(x.c.titulo)}<br>${esc(mostra(x.c.data_culto,"datetime-local"))}</td><td>${x.p}</td><td>${x.f}</td></tr>`).join("")}</tbody></table></div>
+    <h3>Por pessoa (toque no nome para ver o histórico)</h3><div class="area"><table><thead><tr><th>Nome</th><th>Presenças</th><th>Faltas</th><th>Participação</th></tr></thead><tbody>${lst.map(x => `<tr><td><button class="bt sec" onclick="historicoFrequencia('${x.id}')">${esc(nomes.get(x.id) || "Sem nome")}</button></td><td>${x.p}</td><td>${x.f}</td><td>${pct(x.p, x.f)}</td></tr>`).join("")}</tbody></table></div>` : "<p>Nenhuma chamada registrada neste período.</p>"}`);
+}
+function historicoFrequencia(id) {
+  const {cultos, regs, nomes, de, ate} = freqDados;
+  const linhas = [...cultos].reverse().map(c => [c, regs.find(f => f.culto_id === c.id && (f.membro_id || f.convertido_id) === id)]).filter(x => x[1]);
+  tela(`<button class="bt sec" onclick="relatorioFrequencia('${de}','${ate}').catch(falha)">Voltar</button>
+    <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+    <h2>${esc(nomes.get(id) || "Sem nome")}</h2><p>${mostra(de,"date")} a ${mostra(ate,"date")}: <b>${linhas.filter(x => x[1].presente).length}</b> presença(s) em ${linhas.length} culto(s).</p>
+    <div class="area"><table><thead><tr><th>Culto</th><th>Data</th><th>Situação</th></tr></thead><tbody>${linhas.map(([c, f]) => `<tr><td>${esc(c.titulo)}</td><td>${esc(mostra(c.data_culto,"datetime-local"))}</td><td>${f.presente ? "✅ Presente" : "❌ Faltou"}</td></tr>`).join("")}</tbody></table></div>`);
+}
+let agendaMes = null, agendaAno = false;
+const diaEvento = e => e.inicio ? new Date(e.inicio).toLocaleDateString("en-CA") : "";
+async function telaAgenda(passo, anual) {
+  if (passo === undefined && anual === undefined) { agendaMes = new Date(hoje().slice(0,7) + "-01T12:00:00"); agendaAno = false; }
+  if (anual !== undefined) agendaAno = anual;
+  if (passo) agendaAno ? agendaMes.setFullYear(agendaMes.getFullYear() + passo) : agendaMes.setMonth(agendaMes.getMonth() + passo);
+  lista = await todos("agenda","inicio");
+  const chave = agendaMes.toLocaleDateString("en-CA").slice(0, agendaAno ? 4 : 7);
+  const eventos = lista.filter(e => diaEvento(e).startsWith(chave)).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const titulo = agendaAno ? chave : agendaMes.toLocaleDateString("pt-BR", {month:"long", year:"numeric"});
+  let grade = "";
+  if (!agendaAno) {
+    const ano = agendaMes.getFullYear(), mes = agendaMes.getMonth(), dias = new Date(ano, mes + 1, 0).getDate();
+    const celulas = Array(new Date(ano, mes, 1).getDay()).fill("<div></div>");
+    for (let d = 1; d <= dias; d++) {
+      const dia = `${chave}-${String(d).padStart(2,"0")}`;
+      celulas.push(`<div class="dia${dia === hoje() ? " hoje" : ""}"><b>${d}</b>${eventos.filter(e => diaEvento(e) === dia).map(e => `<span class="${e.ativo === false ? "cancelado" : ""}">${esc(e.titulo)}</span>`).join("")}</div>`);
+    }
+    grade = `<div class="calendario">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(x => `<em>${x}</em>`).join("")}${celulas.join("")}</div>`;
+  }
+  const cartao = e => `<tr><td class="${e.ativo === false ? "cancelado" : ""}"><b>${esc(e.titulo)}</b><br>${esc(mostra(e.inicio,"datetime-local"))}${e.local ? " • " + esc(e.local) : ""}${e.responsavel ? "<br>Responsável: " + esc(e.responsavel) : ""}${e.descricao ? "<br>" + esc(e.descricao) : ""}${e.ativo === false ? "<br>CANCELADO" : ""}</td>
+    <td><button class="bt sec" onclick="editar('agenda','${e.id}')">${podeEditar("agenda") ? "Editar" : "Ver"}</button>${e.ativo === false ? "" : `<button class="bt" onclick="avisar('agenda','${e.id}')">WhatsApp</button>`}${podeEditar("agenda") ? `<button class="bt sec" onclick="cancelarEvento('${e.id}',${e.ativo === false})">${e.ativo === false ? "Reativar" : "Cancelar evento"}</button>` : ""}</td></tr>`;
+  tela(`${voltar}<h2>Agenda</h2>${podeEditar("agenda") ? `<button class="bt" onclick="editar('agenda')">Novo evento</button>` : ""}
+    <button class="bt sec" onclick="telaAgenda(0, ${!agendaAno}).catch(falha)">Ver ${agendaAno ? "o mês" : "o ano"}</button>
+    <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+    <p><button class="bt sec" onclick="telaAgenda(-1).catch(falha)">◀</button> <b>${titulo}</b> <button class="bt sec" onclick="telaAgenda(1).catch(falha)">▶</button></p>
+    ${grade}<div class="area"><table><tbody>${eventos.map(cartao).join("") || "<tr><td>Nenhum evento neste período.</td></tr>"}</tbody></table></div>`);
+}
+async function cancelarEvento(id, reativar) {
+  if (!reativar && !confirm("Cancelar este evento? Ele continua guardado e deixa de aparecer para os membros.")) return;
+  const r = await db.from("agenda").update({ativo:reativar}).eq("id", id).select("id");
+  if (r.error || !r.data?.length) return alert("Não foi possível alterar o evento" + (r.error ? ": " + r.error.message : "."));
+  telaAgenda(0).catch(falha);
+}
+async function painelAgenda() {
+  try {
+    const eventos = await todos("agenda","inicio");
+    const area = $("painelAgenda");
+    if (!area) return;
+    const fim = new Date(); fim.setDate(fim.getDate() + 7);
+    const ate = fim.toLocaleDateString("en-CA");
+    const lst = eventos.filter(e => e.ativo !== false && diaEvento(e) >= hoje() && diaEvento(e) <= ate).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    if (lst.length) area.innerHTML = `<h3>📅 Programação dos próximos 7 dias</h3>${lst.map(e => `<p><b>${esc(e.titulo)}</b> • ${esc(mostra(e.inicio,"datetime-local"))}${e.local ? " • " + esc(e.local) : ""}</p>`).join("")}`;
+  } catch {}
 }
 function contarPresenca() {
   const n = col => document.querySelectorAll(`.presenca[data-col=${col}]:checked`).length;
@@ -810,7 +1067,7 @@ async function telaModelos() {
   if (error) return falha(error);
   const tem = new Set(data.map(a => a.name));
   tela(`${voltar}<h2>Modelos dos documentos</h2><p>Selecione os 8 arquivos PNG de uma vez.</p>
-    <input type="file" accept="image/png" multiple onchange="enviarModelos(this.files)">
+    ${podeEditar("modelos") ? `<input type="file" accept="image/png" multiple onchange="enviarModelos(this.files)">` : ""}
     <p class="msg" id="msg"></p>${MODELOS.map(n => `<p>${tem.has(n + ".png") ? "✅" : "⬜"} ${n}.png</p>`).join("")}`);
 }
 async function enviarModelos(arquivos) {
@@ -1070,6 +1327,7 @@ async function telaAnexos(id) {
     <button class="bt" onclick="anexar('${id}', this)">Anexar</button><p class="msg" id="msg"></p>
     <div class="area"><table>${data.filter(a => a.id).map(a => `<tr><td>${esc(a.name.replace(/^\d+_/, "").replaceAll("-", " "))}<br><small>${new Date(a.created_at).toLocaleDateString("pt-BR")}</small></td>
       <td><button class="bt sec" onclick="abrirAnexo('${id}','${esc(a.name)}')">Baixar</button><button class="bt" onclick="recortarFoto('${id}','${esc(a.name)}')">Usar foto</button><button class="bt sec" onclick="apagarAnexo('${id}','${esc(a.name)}')">Apagar</button></td></tr>`).join("") || "<tr><td>Nenhum anexo.</td></tr>"}</table></div>`);
+  if (!podeEditar("membros")) $("app").querySelectorAll('label, [onclick^="anexar"], [onclick^="apagarAnexo"], [onclick^="recortarFoto"]').forEach(x => x.remove());
 }
 async function anexar(id, botao) {
   const a = $("arqAnexo").files[0];
@@ -1238,7 +1496,7 @@ async function areaMembro() {
     ${meus.map(a => `<button class="bt" onclick="baixarMeu('${m.id}','${a.name}')">Baixar ${nomes[a.name]}</button>`).join("") || "<p>Seus documentos ainda não foram publicados. Procure a Secretaria.</p>"}
     <h3>Comunicados</h3>${(avisos.data || []).map(c => `<div class="niver"><div style="white-space:pre-line"><b>${esc(c.titulo)}</b>\n${esc(c.mensagem)}</div></div>`).join("") || "<p>Nenhum comunicado.</p>"}
     <h3>Próximos eventos</h3>${(agenda.data || []).map(a => `<div class="niver"><div style="white-space:pre-line"><b>${esc(a.titulo)}</b>\n📅 ${esc(mostra(a.inicio,"datetime-local"))}${a.local ? "\n📍 " + esc(a.local) : ""}${a.descricao ? "\n" + esc(a.descricao) : ""}</div></div>`).join("") || "<p>Nenhum evento agendado.</p>"}
-    <h3>Devocionais</h3>${(devos.data || []).map(d => `<div class="niver"><div style="white-space:pre-line"><b>${esc(d.titulo)}</b>${d.data_publicacao ? " · " + esc(mostra(d.data_publicacao,"date")) : ""}\n${esc(d.conteudo)}</div></div>`).join("") || "<p>Nenhum devocional publicado.</p>"}
+    <h3>Devocionais</h3>${(devos.data || []).map(d => `<div class="niver"><div style="white-space:pre-line"><b>${esc(d.titulo)}</b>${d.data_publicacao ? " · " + esc(mostra(d.data_publicacao,"date")) : ""}${d.versiculo ? "\n<i>" + esc(d.versiculo) + "</i>" : ""}\n${esc(d.conteudo)}</div></div>`).join("") || "<p>Nenhum devocional publicado.</p>"}
     <h3>Pedido de oração</h3><form id="fo">
       <label>Escreva o seu pedido<textarea name="pedido" rows="4" maxlength="1000" required></textarea></label>
       <button class="bt">Enviar pedido</button><p class="msg" id="msgOracao"></p></form>
