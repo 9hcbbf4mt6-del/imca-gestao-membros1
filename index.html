@@ -58,7 +58,7 @@ nav span{display:block;font-size:22px}
 
 <form id="login">
 <div class="logo">IMCA</div><h2>Acesso ao aplicativo</h2>
-<label>E-mail<input type="email" name="email" required></label>
+<label>E-mail ou telefone com DDD<input type="text" name="email" autocomplete="username" required></label>
 <label>Senha<input type="password" name="senha" required></label>
 <button class="bt">Entrar</button>
 <p class="msg" id="erroLogin"></p>
@@ -114,7 +114,7 @@ async function entrou() {
   if (!user) return;
   const {data, error} = await db.from("profiles").select("role,active").eq("id", user.id).maybeSingle();
   $("login").hidden = true; $("app").hidden = false; $("btSair").hidden = false;
-  if (data?.active && data.role === "membro") return areaMembro();
+  if (data?.active && data.role === "membro") return user.app_metadata?.trocar_senha ? telaTrocarSenha(user.email) : areaMembro();
   perfil = data?.active && ["secretaria","administrativo","pastor"].includes(data.role) ? data.role : null;
   if (!perfil) return tela(`<p>${error ? esc(error.message) : "Esta conta não tem acesso da equipe."}</p>`);
   $("menu").hidden = false;
@@ -616,20 +616,44 @@ async function lerFicha(input) {
 }
 
 /* ===== Acesso do membro (criado pela equipe) ===== */
+const telefoneLogin = t => { const n = fone(t); return n ? n.slice(2) : ""; };
+const erroDaFuncao = async error => (await error.context?.json?.().catch(() => null))?.erro || error.message;
+
 function telaAcesso(id) {
-  const m = lista.find(x => x.id === id), tem = !!m.user_id;
+  const m = lista.find(x => x.id === id);
   tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Acesso de ${esc(m.full_name)}</h2>
-    <p>${tem ? "Este membro já tem login. Você pode definir uma nova senha." : "Crie o login do membro. Entregue a senha somente a ele."}</p>
-    <form id="fa">${tem ? "" : `<label>E-mail<input type="email" name="email" value="${esc(m.email)}" required></label>`}
-    <label>${tem ? "Nova senha" : "Senha"} (mínimo 8 caracteres)<input name="senha" type="text" minlength="8" autocomplete="off" required></label>
-    <button class="bt">${tem ? "Salvar nova senha" : "Criar acesso"}</button><p class="msg" id="msg"></p></form>`);
-  $("fa").onsubmit = async e => {
+    <p><b>Login:</b> telefone com DDD (${esc(telefoneLogin(m.phone)) || "não cadastrado"})<br>
+    <b>Primeira senha:</b> data de nascimento, só os números (dia, mês e ano)<br>
+    O membro terá que trocar a senha no primeiro acesso. Crie o acesso quando for avisá-lo.</p>
+    <button class="bt" id="btAcesso">${m.user_id ? "Redefinir para a senha inicial" : "Criar acesso"}</button>
+    <p class="msg" id="msg"></p><div id="enviar"></div>`);
+  $("btAcesso").onclick = async e => {
+    e.target.disabled = true; $("msg").textContent = "Aguarde...";
+    const {data, error} = await db.functions.invoke("criar-acesso", {body:{membro_id:id}});
+    if (error) { e.target.disabled = false; $("msg").textContent = await erroDaFuncao(error); return; }
+    m.user_id = m.user_id || true;
+    $("msg").textContent = (data.redefinida ? "Senha redefinida. " : "Acesso criado. ") + "Login: " + data.login;
+    const texto = `Olá, ${m.full_name.trim().split(/\s+/)[0]}! Seu acesso ao aplicativo da IMCA está pronto.\n${location.origin + location.pathname}\nLogin: seu telefone com DDD\nPrimeira senha: sua data de nascimento, só os números (dia, mês e ano).\nNo primeiro acesso, crie uma nova senha.`;
+    $("enviar").innerHTML = `<a class="bt" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${fone(m.phone)}?text=${encodeURIComponent(texto)}">Enviar acesso pelo WhatsApp</a>`;
+  };
+}
+
+function telaTrocarSenha(email) {
+  $("menu").hidden = true;
+  tela(`<h2>Crie a sua senha</h2><p>Por segurança, troque a senha inicial antes de continuar.</p>
+    <form id="fs"><label>Nova senha (mínimo 8 caracteres)<input type="password" name="s1" minlength="8" autocomplete="new-password" required></label>
+    <label>Repita a nova senha<input type="password" name="s2" minlength="8" autocomplete="new-password" required></label>
+    <button class="bt">Salvar senha</button><p class="msg" id="msg"></p></form>`);
+  $("fs").onsubmit = async e => {
     e.preventDefault();
-    const botao = e.target.querySelector(".bt");
-    botao.disabled = true; $("msg").textContent = "Aguarde...";
-    const {data, error} = await db.functions.invoke("criar-acesso", {body:{membro_id:id, email:e.target.email?.value, senha:e.target.senha.value}});
-    if (error) { botao.disabled = false; $("msg").textContent = (await error.context?.json?.().catch(() => null))?.erro || error.message; return; }
-    $("msg").textContent = (data.redefinida ? "Senha alterada para " : "Acesso criado para ") + data.email + ".";
+    const {s1, s2} = e.target.elements, botao = e.target.querySelector(".bt");
+    if (s1.value !== s2.value) return $("msg").textContent = "As senhas não são iguais.";
+    botao.disabled = true;
+    const {error} = await db.functions.invoke("criar-acesso", {body:{nova_senha:s1.value}});
+    if (error) { botao.disabled = false; $("msg").textContent = await erroDaFuncao(error); return; }
+    const volta = await db.auth.signInWithPassword({email, password:s1.value});
+    if (volta.error) return location.reload();
+    entrou();
   };
 }
 
@@ -677,10 +701,14 @@ async function baixarMeu(id, nome) {
   baixar(data, nome);
 }
 
+function loginParaEmail(v) {
+  v = v.trim();
+  return v.includes("@") ? v : `${telefoneLogin(v)}@imca.invalid`;
+}
 $("login").onsubmit = async e => {
   e.preventDefault();
-  const {error} = await db.auth.signInWithPassword({email: e.target.email.value.trim(), password: e.target.senha.value});
-  $("erroLogin").textContent = error ? "Não foi possível entrar. Confira e-mail e senha." : "";
+  const {error} = await db.auth.signInWithPassword({email: loginParaEmail(e.target.email.value), password: e.target.senha.value});
+  $("erroLogin").textContent = error ? "Não foi possível entrar. Confira o e-mail ou telefone e a senha." : "";
   if (!error) entrou();
 };
 $("btSair").onclick = async () => { await db.auth.signOut(); location.reload(); };
