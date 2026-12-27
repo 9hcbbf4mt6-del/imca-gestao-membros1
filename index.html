@@ -281,13 +281,16 @@ async function avisar(k, id) {
 }
 
 /* ===== Aniversariantes: painel, calendário e controle de envio manual ===== */
-const MSG_NIVER = `Feliz aniversário! 🎉🎂
+const MSG_NIVER = `Feliz aniversário, {nome}! 🎉🎂
 Hoje é um dia especial, e toda a família IMCA agradece a Deus pela sua vida.
 Que o Senhor continue abençoando seus caminhos, renovando suas forças e realizando os propósitos dEle em sua vida.
 Que nunca faltem saúde, paz, alegria e a presença de Deus!
 Com carinho,
 Família IMCA e Pastor Felipe. ❤️`;
 let niver = [], envios = null, mesCal = null;
+const personalizar = (texto, nome) => texto.replaceAll("{nome}", String(nome || "").trim().split(/\s+/)[0]);
+const modeloNiver = () => { try { return localStorage.getItem("msgNiver") || MSG_NIVER; } catch { return MSG_NIVER; } };
+const guardarModelo = t => { try { t.trim() ? localStorage.setItem("msgNiver", t) : localStorage.removeItem("msgNiver"); } catch {} };
 
 /* Data do aniversário em um ano (29/02 vira 28/02 fora de ano bissexto) */
 function dataNiver(nasc, ano) {
@@ -327,7 +330,7 @@ async function mostrarFotos() {
 }
 function abrirNiver(id) {
   const m = niver.find(x => x.id === id);
-  const texto = $("textoNiver")?.value || MSG_NIVER;
+  const texto = personalizar($("textoNiver")?.value || modeloNiver(), m.full_name);
   window.open(`https://wa.me/${fone(m.phone)}?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
   const ok = $("ok_" + id);
   if (ok) ok.hidden = false;
@@ -372,11 +375,11 @@ async function aniversarios(passo) {
     const atual = ano === h.getFullYear() && mes === h.getMonth() && d === h.getDate();
     celulas += `<div class="${atual ? "atual" : ""}">${d}${quem.map(m => `<em title="${esc(m.full_name)}">${esc(m.full_name.trim().split(/\s+/)[0])}</em>`).join("")}</div>`;
   }
-  const texto = $("textoNiver")?.value || MSG_NIVER;
+  const texto = $("textoNiver")?.value || modeloNiver();
   tela(`${voltar}<h2>Aniversariantes</h2>
     <button class="bt sec" onclick="aniversarios(-1)">◀</button> <b>${mesCal.toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}</b> <button class="bt sec" onclick="aniversarios(1)">▶</button>
     <div class="cal">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(d => `<b>${d}</b>`).join("")}${celulas}</div>
-    <label>Mensagem<textarea id="textoNiver" rows="8">${esc(texto)}</textarea></label>
+    <label>Mensagem ({nome} vira o primeiro nome da pessoa)<textarea id="textoNiver" rows="8" oninput="guardarModelo(this.value)">${esc(texto)}</textarea></label>
     ${doMes.map(cartaoNiver).join("") || "<p>Nenhum aniversariante neste mês.</p>"}`);
   mostrarFotos();
 }
@@ -647,7 +650,7 @@ async function areaMembro() {
   const meus = (docs.data || []).filter(a => nomes[a.name]);
   const niverHoje = m.birth_date && faltam(m.birth_date) === 0;
   tela(`<h2>Olá, ${esc(m.full_name.trim().split(/\s+/)[0])}!</h2>
-    ${niverHoje ? `<div class="niver"><div style="white-space:pre-line">${esc(MSG_NIVER)}</div></div>` : ""}
+    ${niverHoje ? `<div class="niver"><div style="white-space:pre-line">${esc(personalizar(MSG_NIVER, m.full_name))}</div></div>` : ""}
     <h3>Meus documentos</h3><div id="carteira"></div>
     ${meus.map(a => `<button class="bt" onclick="baixarMeu('${m.id}','${a.name}')">Baixar ${nomes[a.name]}</button>`).join("") || "<p>Seus documentos ainda não foram publicados. Procure a Secretaria.</p>"}
     <h3>Comunicados</h3>${(avisos.data || []).map(c => `<div class="niver"><div style="white-space:pre-line"><b>${esc(c.titulo)}</b>\n${esc(c.mensagem)}</div></div>`).join("") || "<p>Nenhum comunicado.</p>"}
