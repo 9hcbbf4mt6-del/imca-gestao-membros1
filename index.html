@@ -44,6 +44,11 @@ tr:last-child td{border-bottom:0}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:8px;background:#fff;border-top:1px solid #e3e8f0;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 nav button{flex:1;max-width:130px;background:none;border:0;color:#10294b;font-size:12px}
 nav span{display:block;font-size:22px}
+.niver{display:flex;gap:14px;border:1px solid #e3e8f0;border-left:4px solid #c49a42;border-radius:12px;padding:12px;margin-bottom:10px}
+.foto{width:64px;height:64px;flex:none;border-radius:50%;background:#e8efff;display:grid;place-items:center;font-size:30px;overflow:hidden}.foto img{width:100%;height:100%;object-fit:cover}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0 18px;text-align:center;font-size:13px}
+.cal div{border:1px solid #e3e8f0;border-radius:8px;min-height:52px;padding:4px 2px}.cal .atual{border:2px solid #c49a42;background:#fff8e8}
+.cal em{display:block;font-style:normal;font-size:11px;background:#e8efff;border-radius:4px;margin-top:2px;overflow:hidden;white-space:nowrap}
 [hidden]{display:none!important}
 @media(max-width:520px){.principais button{flex-basis:40%}}
 </style>
@@ -88,7 +93,7 @@ const M = {
   devocionais: ["📖","Devocionais","devocionais","data_publicacao",[["titulo","Título","text",1],["conteudo","Mensagem","area",1],["data_publicacao","Data","date"],["ativo","Ativo?",SN]]]
 };
 const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"]};
-const SECRETARIA = ["apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios"];
+const SECRETARIA = ["apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados"];
 const pode = k => perfil !== "secretaria" || SECRETARIA.includes(k);
 
 async function todos(tabela, ordem = "id") {
@@ -126,7 +131,7 @@ const GRUPOS = [
 async function inicio() {
   if (!perfil) return;
   const principais = ["membros","convertidos","visitantes","batismos","apresentacoes","aniversarios"];
-  tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${(M[k]||EXTRAS[k])[0]}</span>${(M[k]||EXTRAS[k])[1]}<em id="n_${k}"></em></button>`).join("")}</div>${GRUPOS.map(([titulo, cor, itens]) => {
+  tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${(M[k]||EXTRAS[k])[0]}</span>${(M[k]||EXTRAS[k])[1]}<em id="n_${k}"></em></button>`).join("")}</div><div id="painelNiver"></div>${GRUPOS.map(([titulo, cor, itens]) => {
     const chaves = itens.filter(pode);
     return chaves.length ? `<h3>${titulo}</h3><div class="grade">${chaves.map(k => {
       const [icone, nome] = M[k] || EXTRAS[k];
@@ -137,6 +142,7 @@ async function inicio() {
     const mes = new Date().getMonth() + 1;
     if ($("n_aniversarios")) $("n_aniversarios").textContent = t.filter(m => +(m.birth_date || "").slice(5,7) === mes).length;
   }).catch(() => {});
+  painelNiver();
   for (const k of principais.filter(k => M[k])) {
     const {count} = await db.from(M[k][2]).select("*", {count:"exact", head:true});
     if ($("n_" + k)) $("n_" + k).textContent = count ?? "";
@@ -178,7 +184,7 @@ function filtrar(k, busca) {
   $("linhas").innerHTML = lista.map(r => {
     const texto = campos.map(c => mostra(r[c[0]], c[2])).join(" ").toLowerCase();
     if (!texto.includes(busca.toLowerCase())) return "";
-    return `<tr>${campos.slice(0,3).map(c => `<td>${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">Editar</button>${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+    return `<tr>${campos.slice(0,3).map(c => `<td>${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">Editar</button>${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="4">Nenhum registro encontrado.</td></tr>`;
 }
 
@@ -199,7 +205,7 @@ function editar(k, id, previa) {
     let campo;
     if (ops) campo = `<select name="${col}" ${req}><option value="">Selecione</option>${[...ops, ...(v && !ops.some(o => o[0] === v) ? [[v,v]] : [])].map(([val, t]) => `<option value="${esc(val)}" ${val === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
     else if (tipo === "area") campo = `<textarea name="${col}" rows="4" ${req}>${esc(v)}</textarea>`;
-    else campo = `<input name="${col}" type="${tipo}" value="${esc(v)}" ${req}>`;
+    else campo = `<input name="${col}" type="${tipo}" value="${esc(v)}" ${tipo === "date" ? 'min="1900-01-01" max="2100-12-31"' : ""} ${req}>`;
     return `<label>${rotulo}${campo}</label>`;
   }).join("")}${k === "membros" ? `<label>Foto<input type="file" name="foto" accept="image/jpeg,image/png"></label>` : ""}<button class="bt">Salvar</button><button type="button" class="bt sec" onclick="abrir('${k}')">Cancelar</button><p class="msg" id="msg"></p></form>`);
 
@@ -232,12 +238,146 @@ function editar(k, id, previa) {
   };
 }
 
-async function aniversarios() {
-  const mes = new Date().getMonth() + 1;
-  const doMes = (await todos("members","full_name"))
-    .filter(m => m.birth_date && +m.birth_date.slice(5,7) === mes)
-    .sort((a,b) => a.birth_date.slice(8).localeCompare(b.birth_date.slice(8)));
-  tela(`${voltar}<h2>Aniversariantes do mês</h2>${doMes.map(m => `<p>🎂 ${m.birth_date.slice(8)} – ${esc(m.full_name)}</p>`).join("") || "<p>Nenhum neste mês.</p>"}`);
+/* ===== WhatsApp manual: o app escreve, a equipe confere e envia ===== */
+const ASSINATURA = "Com carinho, família IMCA e Pastor Felipe.";
+const fone = t => {
+  let n = String(t || "").replace(/\D/g, "").replace(/^0+/, "");
+  if (n.length === 10 || n.length === 11) n = "55" + n;
+  return /^55\d{10,11}$/.test(n) ? n : "";
+};
+const chaveEnvio = (id, assunto) => `wa:${hoje()}:${assunto}:${id}`;
+const jaAberto = k => { try { return !!localStorage.getItem(k); } catch { return false; } };
+
+function linhaEnvio(m, assunto, extra = "") {
+  const k = chaveEnvio(m.id, assunto);
+  return `<tr><td>${extra}${esc(m.full_name)}</td><td>${fone(m.phone)
+    ? `<button class="bt" data-id="${m.id}" onclick="enviarWhats(this,'${m.id}','${esc(assunto)}')">${jaAberto(k) ? "✅ Aberto hoje" : "Abrir WhatsApp"}</button>`
+    : "Sem telefone válido"}</td></tr>`;
+}
+let envio = [];
+function enviarWhats(botao, id, assunto) {
+  const m = envio.find(x => x.id === id);
+  const texto = $("textoWhats").value.replaceAll("{nome}", m.full_name.trim().split(/\s+/)[0]);
+  window.open(`https://wa.me/${fone(m.phone)}?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
+  try { localStorage.setItem(chaveEnvio(id, assunto), "1"); } catch {}
+  botao.textContent = "✅ Aberto hoje";
+}
+const ativos = async () => (await todos("members","full_name")).filter(m => String(m.status || "").toLowerCase() === "ativo");
+
+async function avisar(k, id) {
+  tela("<p>Carregando...</p>");
+  try {
+    const r = lista.find(x => x.id === id);
+    const detalhe = k === "agenda"
+      ? [r.titulo, "📅 " + mostra(r.inicio, "datetime-local"), r.local && "📍 " + r.local, r.descricao].filter(Boolean).join("\n")
+      : [r.titulo, r.mensagem].filter(Boolean).join("\n");
+    envio = await ativos();
+    tela(`<button class="bt sec" onclick="abrir('${k}')">Voltar</button><h2>Enviar aviso</h2>
+      <label>Mensagem ({nome} vira o primeiro nome)<textarea id="textoWhats" rows="8">${esc(`Olá, {nome}!\n\n${detalhe}\n\n${ASSINATURA}`)}</textarea></label>
+      <p>Envie somente a quem concordou em receber mensagens da igreja.</p>
+      <div class="area"><table>${envio.map(m => linhaEnvio(m, id)).join("") || "<tr><td>Nenhum membro ativo.</td></tr>"}</table></div>`);
+  } catch (e) { falha(e); }
+}
+
+/* ===== Aniversariantes: painel, calendário e controle de envio manual ===== */
+const MSG_NIVER = `Feliz aniversário! 🎉🎂
+Hoje é um dia especial, e toda a família IMCA agradece a Deus pela sua vida.
+Que o Senhor continue abençoando seus caminhos, renovando suas forças e realizando os propósitos dEle em sua vida.
+Que nunca faltem saúde, paz, alegria e a presença de Deus!
+Com carinho,
+Família IMCA e Pastor Felipe. ❤️`;
+let niver = [], envios = null, mesCal = null;
+
+/* Data do aniversário em um ano (29/02 vira 28/02 fora de ano bissexto) */
+function dataNiver(nasc, ano) {
+  const m = +nasc.slice(5,7), d = +nasc.slice(8,10);
+  const bissexto = new Date(ano, 1, 29).getMonth() === 1;
+  return new Date(ano, m - 1, m === 2 && d === 29 && !bissexto ? 28 : d, 12);
+}
+function faltam(nasc) {
+  const h = new Date(hoje() + "T12:00:00");
+  let a = dataNiver(nasc, h.getFullYear());
+  if (a < h) a = dataNiver(nasc, h.getFullYear() + 1);
+  return Math.round((a - h) / 864e5);
+}
+async function carregarNiver() {
+  niver = (await ativos()).filter(m => m.birth_date);
+  const {data, error} = await db.from("envios_aniversario").select("*").eq("ano", +hoje().slice(0,4));
+  envios = error ? null : new Map(data.map(e => [e.membro_id, e]));
+}
+const diaMes = m => m.birth_date.slice(8,10) + "/" + m.birth_date.slice(5,7);
+
+function cartaoNiver(m) {
+  const e = envios?.get(m.id), ehHoje = faltam(m.birth_date) === 0;
+  const situacao = !ehHoje ? "" : !envios ? "Registro de envio ainda não ativado"
+    : e ? `✅ Enviada por ${esc(e.enviado_por_nome)} em ${new Date(e.enviado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}` : "⏳ Pendente";
+  const botoes = !ehHoje ? "" : !fone(m.phone) ? "<p>Sem telefone válido no cadastro.</p>"
+    : `<button class="bt" onclick="abrirNiver('${m.id}')">${e ? "Abrir novamente" : "Enviar mensagem pelo WhatsApp"}</button>
+       ${envios && !e ? `<button class="bt sec" id="ok_${m.id}" onclick="confirmarNiver(this,'${m.id}')" hidden>Confirmar que enviei</button>` : ""}`;
+  return `<div class="niver"><div class="foto" data-foto="${esc(String(m.photo_url || "").startsWith(m.id) ? m.photo_url : "")}">👤</div>
+    <div><b>${esc(m.full_name)}</b><br>🎂 ${diaMes(m)}${ehHoje ? " – hoje" : ""}<br><small>${situacao}</small><br>${botoes}</div></div>`;
+}
+async function mostrarFotos() {
+  for (const el of document.querySelectorAll("[data-foto]")) {
+    if (!el.dataset.foto) continue;
+    const {data} = await db.storage.from("fotos").createSignedUrl(el.dataset.foto, 3600);
+    if (data) el.innerHTML = `<img src="${esc(data.signedUrl)}" alt="">`;
+  }
+}
+function abrirNiver(id) {
+  const m = niver.find(x => x.id === id);
+  const texto = $("textoNiver")?.value || MSG_NIVER;
+  window.open(`https://wa.me/${fone(m.phone)}?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
+  const ok = $("ok_" + id);
+  if (ok) ok.hidden = false;
+}
+async function confirmarNiver(botao, id) {
+  if (!confirm("Você realmente enviou a mensagem no WhatsApp?")) return;
+  botao.disabled = true;
+  const {data:{user}} = await db.auth.getUser();
+  const {data: p} = await db.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+  const {error} = await db.from("envios_aniversario").insert({membro_id:id, ano:+hoje().slice(0,4), enviado_por_nome:p?.full_name || user.email});
+  if (error && error.code !== "23505") { botao.disabled = false; return alert("Não foi possível registrar: " + error.message); }
+  $("textoNiver") ? aniversarios() : inicio();
+}
+
+async function painelNiver() {
+  try {
+    await carregarNiver();
+    const area = $("painelNiver");
+    if (!area) return;
+    const deHoje = niver.filter(m => faltam(m.birth_date) === 0);
+    const proximos = niver.filter(m => faltam(m.birth_date) > 0 && faltam(m.birth_date) <= 30)
+      .sort((a,b) => faltam(a.birth_date) - faltam(b.birth_date)).slice(0,5);
+    area.innerHTML = `<h3>🎂 Aniversariantes de hoje</h3>${deHoje.map(cartaoNiver).join("") || "<p>Nenhum hoje.</p>"}
+      <h3>Próximos aniversários</h3>${proximos.map(cartaoNiver).join("") || "<p>Nenhum nos próximos 30 dias.</p>"}
+      <button class="bt sec" onclick="abrir('aniversarios')">Ver calendário</button>`;
+    mostrarFotos();
+  } catch (e) { if ($("painelNiver")) $("painelNiver").innerHTML = `<p class="msg">${esc(e.message)}</p>`; }
+}
+
+async function aniversarios(passo) {
+  await carregarNiver();
+  const h = new Date(hoje() + "T12:00:00");
+  if (passo === undefined || !mesCal) mesCal = new Date(h.getFullYear(), h.getMonth(), 1);
+  else mesCal = new Date(mesCal.getFullYear(), mesCal.getMonth() + passo, 1);
+  const ano = mesCal.getFullYear(), mes = mesCal.getMonth();
+  const doMes = niver.filter(m => dataNiver(m.birth_date, ano).getMonth() === mes)
+    .sort((a,b) => dataNiver(a.birth_date, ano) - dataNiver(b.birth_date, ano));
+  const dias = new Date(ano, mes + 1, 0).getDate();
+  let celulas = "<span></span>".repeat(mesCal.getDay());
+  for (let d = 1; d <= dias; d++) {
+    const quem = doMes.filter(m => dataNiver(m.birth_date, ano).getDate() === d);
+    const atual = ano === h.getFullYear() && mes === h.getMonth() && d === h.getDate();
+    celulas += `<div class="${atual ? "atual" : ""}">${d}${quem.map(m => `<em title="${esc(m.full_name)}">${esc(m.full_name.trim().split(/\s+/)[0])}</em>`).join("")}</div>`;
+  }
+  const texto = $("textoNiver")?.value || MSG_NIVER;
+  tela(`${voltar}<h2>Aniversariantes</h2>
+    <button class="bt sec" onclick="aniversarios(-1)">◀</button> <b>${mesCal.toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}</b> <button class="bt sec" onclick="aniversarios(1)">▶</button>
+    <div class="cal">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(d => `<b>${d}</b>`).join("")}${celulas}</div>
+    <label>Mensagem<textarea id="textoNiver" rows="8">${esc(texto)}</textarea></label>
+    ${doMes.map(cartaoNiver).join("") || "<p>Nenhum aniversariante neste mês.</p>"}`);
+  mostrarFotos();
 }
 
 async function relatorios() {
