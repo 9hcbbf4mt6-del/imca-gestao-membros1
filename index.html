@@ -23,7 +23,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;pa
 header b{display:block;font-size:16px}header small{color:#cfd9e8}
 main{max-width:1032px;margin:auto;padding:20px 16px 100px}
 h2{color:#10294b;font-size:22px;margin:8px 0 16px}h3{color:#5b6b85;font-size:15px;margin:28px 0 10px}
-.principais{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:1fr;gap:12px}
+.principais{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:1fr;gap:12px}
 .principais button{display:flex;flex-direction:column;align-items:center;min-width:0;background:#fff;border:1px solid #e3e8f0;border-top:4px solid #c49a42;border-radius:16px;padding:20px 8px 12px;color:#10294b;font-weight:700;font-size:15px}
 .principais button:hover{background:#f7f9fc}
 .principais span{display:block;font-size:56px;line-height:1.2;margin-bottom:8px}
@@ -67,7 +67,7 @@ label.opcao input{width:auto;margin:0}
 .calendario{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 14px}.calendario em{font-style:normal;font-weight:700;text-align:center;font-size:12px}.dia{border:1px solid #e3e8f0;border-radius:8px;min-height:62px;padding:4px;font-size:11px;overflow:hidden}.dia.hoje{border:2px solid #c49a42}.dia span{display:block;background:#fff3dc;border-radius:4px;padding:1px 3px;margin-top:2px;overflow-wrap:anywhere}.cancelado{text-decoration:line-through;opacity:.55}
 .barras{display:flex;gap:3px;align-items:flex-end;margin-bottom:12px}.barras div{flex:1;min-width:0;text-align:center;font-size:10px}.barras i{display:block;background:#c49a42;border-radius:3px 3px 0 0;min-height:2px}.barras b,.barras small{display:block;overflow:hidden}@media print{.barras i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .principais button{--tx:#10294b;color:var(--tx);border-top-color:var(--tx)}
-.principais button:nth-child(1){--tx:#1d4ed8}.principais button:nth-child(2){--tx:#0369a1}.principais button:nth-child(3){--tx:#be185d}.principais button:nth-child(4){--tx:#a16207}.principais button:nth-child(5){--tx:#6d28d9}.principais button:nth-child(6){--tx:#15803d}
+.principais button:nth-child(1){--tx:#1d4ed8}.principais button:nth-child(2){--tx:#0369a1}.principais button:nth-child(3){--tx:#be185d}.principais button:nth-child(4){--tx:#a16207}.principais button:nth-child(5){--tx:#6d28d9}.principais button:nth-child(6){--tx:#15803d}.principais button:nth-child(7){--tx:#c2410c}
 .mod{color:var(--tx,#24324a);font-weight:700}.mod[style*="#fff3dc"]{--tx:#92600a}.mod[style*="#fde8ec"]{--tx:#b0234a}.mod[style*="#e3f6ee"]{--tx:#0f7a52}.mod[style*="#f0eafd"]{--tx:#6d28d9}
 nav button:nth-child(1){color:#10294b}nav button:nth-child(2){color:#1d4ed8}nav button:nth-child(3){color:#92600a}nav button:nth-child(4){color:#0f7a52}nav button:nth-child(5){color:#6d28d9}
 .pendencias{font-size:13px}.pendencias h3{font-size:13px;margin:14px 0 6px}.pendencias p{margin:4px 0}.pendencias .niver{padding:8px;gap:10px;margin-bottom:6px}.pendencias .foto{width:40px;height:40px;font-size:20px}.pendencias .bt{padding:6px 12px;font-size:12px}
@@ -129,6 +129,7 @@ const M = {
   batismos: ["💧","Batismos","batismos","nome",[["nome","Nome","text",1],["sexo","Sexo",["Feminino","Masculino"],1],["data_batismo","Data do batismo","date"],["observacoes","Observações","area"]]],
   visitantes: ["🤝","Visitantes","visitantes","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_visita","Data da visita","date"],["retornou","Retornou?",SN],["quer_acompanhamento","Deseja acompanhamento?",SN],["encaminhado_pastor","Encaminhar ao Pastor?",SN],["observacoes","Observações","area"]]],
   apresentacoes: ["👶","Apresentação de bebês","apresentacoes_bebes","data_apresentacao",[["nome","Nome do bebê","text",1],["sexo","Sexo",["Feminino","Masculino"],1],["data_nascimento","Nascimento","date",1],["nome_mae","Nome da mãe","text"],["nome_pai","Nome do pai","text"],["data_apresentacao","Data da apresentação","date",1],["observacoes","Observações","area"]]],
+  criancas: ["🧒","Crianças","criancas","nome",[["nome","Nome da criança","text",1],["data_nascimento","Data de nascimento","date",1],["nome_pai","Nome do pai","@pessoa"],["nome_mae","Nome da mãe","@pessoa"]]],
   cultos: ["🕊️","Cultos","cultos","data_culto",[["titulo","Culto","text",1],["data_culto","Data e hora","datetime-local",1],["descricao","Descrição","area"]]],
   frequencia: ["📋","Frequência","frequencia","criado_em",[["membro_id","Membro","@membros",1],["culto_id","Culto","@cultos",1],["presente","Presente?",SN]]],
   movimentacao: ["🔄","Movimentação","movimentacao_membros","data_movimentacao",[["membro_id","Membro","@membros",1],["tipo","Tipo",["Entrada de novo membro","Transferência de outra igreja","Transferência para outra igreja","Desligamento","Mudança de situação","Mudança de congregação","Outro"],1],["data_movimentacao","Data","date"],["motivo","Motivo","text"],["responsavel","Responsável","text"],["descricao","Descrição","area"]]],
@@ -141,7 +142,7 @@ const M = {
   devocionais: ["📖","Devocionais","devocionais","data_publicacao",[["titulo","Título","text",1],["versiculo","Versículo bíblico","text"],["conteudo","Mensagem e reflexão","area",1],["data_publicacao","Data","date"],["ativo","Ativo?",SN]]]
 };
 const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas"], painel:["📈","Crescimento"], historico:["📜","Histórico de alterações"], certificados:["🎓","Central de certificados"]};
-const SECRETARIA = ["certificados","apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados","fichas"];
+const SECRETARIA = ["criancas","certificados","apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados","fichas"];
 const pode = k => perfil !== "secretaria" || SECRETARIA.includes(k);
 const podeEditar = k => perfil !== "pastor" || ["visitas","familias","oracao"].includes(k);
 
@@ -182,7 +183,7 @@ const GRUPOS = [
 
 async function inicio() {
   if (!perfil) return;
-  const principais = ["membros","batismos","aniversarios","apresentacoes","fichas","convertidos"];
+  const principais = ["membros","aniversarios","criancas","convertidos","apresentacoes","batismos","fichas"];
   tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${(M[k]||EXTRAS[k])[0]}</span>${(M[k]||EXTRAS[k])[1]}<em id="n_${k}"></em></button>`).join("")}</div><input id="busca" placeholder="🔍 Buscar membro pelo nome" oninput="buscarMembro(this.value)" autocomplete="off"><div id="achados"></div><div class="pendencias"><div id="painelVisitas"></div><div id="painelAgenda"></div><div id="painelNiver"></div></div>${GRUPOS.map(([titulo, cor, itens]) => {
     const chaves = itens.filter(pode);
     return chaves.length ? `<h3>${titulo}</h3><div class="grade">${chaves.map(k => {
@@ -221,6 +222,7 @@ async function abrir(k) {
     const [, , tabela, ordem, campos] = M[k];
     refs = {};
     if (campos.some(c => c[2] === "@membros")) refs["@membros"] = (await todos("members","full_name")).map(m => [m.id, m.full_name]);
+    if (campos.some(c => c[2] === "@pessoa")) pessoas = (await todos("members","full_name")).map(m => m.full_name);
     if (campos.some(c => c[2] === "@cultos")) refs["@cultos"] = (await todos("cultos","data_culto")).map(c => [c.id, `${c.titulo} (${mostra(c.data_culto,"datetime-local")})`]);
     if (campos.some(c => c[2] === "@familias")) refs["@familias"] = (await todos("acompanhamento_familiar","nome_familia")).map(f => [f.id, f.nome_familia]);
     lista = await todos(tabela, ordem);
@@ -228,12 +230,12 @@ async function abrir(k) {
     if (k === "cultos") lista.reverse();
     selecionados.clear();
     tela(`${voltar}<h2>${M[k][1]}</h2>${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF (uma ou várias)<input type="file" accept="application/pdf" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
-      <input placeholder="Pesquisar" oninput="filtrar('${k}',this.value)">
+      <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="filtrar('${k}',this.value)">
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
       ${k === "membros" ? `<button class="bt sec" onclick="baixarSelecionados('${k}','png',this)">Carteirinhas em uma pasta (ZIP)</button>` : ""}
       <p class="msg" id="msgLote"></p>` : ""}
-      <div class="area"><table><thead><tr>${campos.slice(0, k === "membros" ? 4 : 3).map(c => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody id="linhas"></tbody></table></div>`);
+      <div class="area"><table><thead><tr>${campos.slice(0, k === "membros" || k === "criancas" ? 4 : 3).map(c => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody id="linhas"></tbody></table></div>`);
     filtrar(k, "");
   } catch (e) { falha(e); }
 }
@@ -250,9 +252,9 @@ function mostra(v, tipo) {
 function filtrar(k, busca) {
   const campos = M[k][4];
   $("linhas").innerHTML = lista.map(r => {
-    const texto = campos.map(c => mostra(r[c[0]], c[2])).join(" ").toLowerCase();
-    if (!texto.includes(busca.toLowerCase())) return "";
-    return `<tr>${campos.slice(0, k === "membros" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+    const texto = " " + chaveNome(campos.map(c => mostra(r[c[0]], c[2])).join(" "));
+    if (!chaveNome(busca).split(" ").every(l => texto.includes(" " + l))) return "";
+    return `<tr>${campos.slice(0, k === "membros" || k === "criancas" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="5">Nenhum registro encontrado.</td></tr>`;
 }
 
@@ -272,6 +274,7 @@ function editar(k, id, previa, ficha) {
     const ops = tipo === SN ? [["true","Sim"],["false","Não"]] : Array.isArray(tipo) ? tipo.map(o => [o,o]) : refs[tipo];
     let campo;
     if (tipo === "@membros") campo = campoMembro("m_" + col, (ops || []).map(o => [o[0], o[1]]), v, col, obr);
+    else if (tipo === "@pessoa") campo = `<input name="${col}" value="${esc(v)}" autocomplete="off" placeholder="Digite as primeiras letras" oninput="sugerirPessoa(this)"><div></div>`;
     else if (ops) campo = `<select name="${col}" ${req}><option value="">Selecione</option>${[...ops, ...(v && !ops.some(o => o[0] === v) ? [[v,v]] : [])].map(([val, t]) => `<option value="${esc(val)}" ${val === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
     else if (tipo === "area") campo = `<textarea name="${col}" rows="4" ${req}>${esc(v)}</textarea>`;
     else campo = `<input name="${col}" type="${tipo}" value="${esc(v)}" ${tipo === "date" ? 'min="1900-01-01" max="2100-12-31"' : tipo === "number" ? 'min="1" step="1"' : ""} ${req}>`;
@@ -532,7 +535,7 @@ async function listarArquivos(bucket, pasta = "") {
     if (data.length < 100) return achados;
   }
 }
-const ORDEM = ["agenda_series","cultos","members","membros","novos_convertidos","batismos","apresentacoes_bebes","visitantes","retornos_visitantes","agenda","ministerios","ministry_members","frequencia","acompanhamento_familiar","familia_membros","familia_atendimentos","visitas_pastorais","pedidos_oracao","oracao_historico","comunicados","devocionais","movimentacao_membros","documentos_emitidos"];
+const ORDEM = ["agenda_series","cultos","members","membros","novos_convertidos","batismos","criancas","apresentacoes_bebes","visitantes","retornos_visitantes","agenda","ministerios","ministry_members","frequencia","acompanhamento_familiar","familia_membros","familia_atendimentos","visitas_pastorais","pedidos_oracao","oracao_historico","comunicados","devocionais","movimentacao_membros","documentos_emitidos"];
 async function backup() {
   const msg = $("msg"), botao = $("btBackup");
   botao.disabled = true;
@@ -1202,7 +1205,7 @@ async function encerrarSerie(id) {
 async function telaHistorico() {
   const {data, error} = await db.from("historico_alteracoes").select("*").order("id", {ascending:false}).limit(500);
   if (error) return falha(error);
-  const nomes = {members:"Membro", novos_convertidos:"Novo convertido", batismos:"Batismo", apresentacoes_bebes:"Apresentação de bebê", visitantes:"Visitante", retornos_visitantes:"Retorno de visitante", cultos:"Culto", frequencia:"Frequência", agenda:"Agenda", agenda_series:"Programação fixa", ministerios:"Ministério", visitas_pastorais:"Visita pastoral", acompanhamento_familiar:"Família", familia_membros:"Pessoa da família", familia_atendimentos:"Atendimento à família", pedidos_oracao:"Pedido de oração", oracao_historico:"Acompanhamento de oração", comunicados:"Comunicado", devocionais:"Devocional", movimentacao_membros:"Movimentação", documentos_emitidos:"Documento"};
+  const nomes = {members:"Membro", novos_convertidos:"Novo convertido", batismos:"Batismo", apresentacoes_bebes:"Apresentação de bebê", visitantes:"Visitante", retornos_visitantes:"Retorno de visitante", cultos:"Culto", frequencia:"Frequência", agenda:"Agenda", agenda_series:"Programação fixa", ministerios:"Ministério", visitas_pastorais:"Visita pastoral", acompanhamento_familiar:"Família", familia_membros:"Pessoa da família", familia_atendimentos:"Atendimento à família", pedidos_oracao:"Pedido de oração", oracao_historico:"Acompanhamento de oração", comunicados:"Comunicado", devocionais:"Devocional", movimentacao_membros:"Movimentação", documentos_emitidos:"Documento", criancas:"Criança"};
   tela(`${voltar}<h2>Histórico de alterações</h2><p>Os 500 registros mais recentes.</p>
     <input placeholder="Pesquisar por nome ou quem alterou" oninput="const q=chaveNome(this.value);document.querySelectorAll('#hist tr').forEach(l=>l.style.display=chaveNome(l.textContent).includes(q)?'':'none')">
     <div class="area"><table><tbody id="hist">${data.map(h => `<tr><td><b>${esc(h.quem_nome)}</b> ${h.acao}: ${esc(nomes[h.tabela] || h.tabela)}${h.registro ? " – " + esc(h.registro) : ""}<br><small>${new Date(h.quando).toLocaleString("pt-BR")}${h.campos ? " • campos: " + esc(h.campos) : ""}</small></td></tr>`).join("") || "<tr><td>Nenhuma alteração registrada ainda.</td></tr>"}</tbody></table></div>`);
@@ -1327,6 +1330,18 @@ function marcarMembro(id, membro) {
   $(id + "_txt").value = listasMembro[id].find(p => p[0] === membro)[1];
   $(id + "_txt").setCustomValidity("");
   $(id + "_lista").innerHTML = "";
+}
+let pessoas = [];
+function sugerirPessoa(campo) {
+  const letras = chaveNome(campo.value).split(" ").filter(Boolean), area = campo.nextElementSibling;
+  area.innerHTML = "";
+  if (!letras.length) return;
+  for (const nome of pessoas.filter(n => letras.every(l => chaveNome(n).split(" ").some(w => w.startsWith(l)))).slice(0, 6)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "bt sec"; b.style.cssText = "display:block;width:100%;text-align:left"; b.textContent = nome;
+    b.onclick = () => { campo.value = nome; area.innerHTML = ""; };
+    area.append(b);
+  }
 }
 function contarPresenca() {
   const n = col => document.querySelectorAll(`.presenca[data-col=${col}]:checked`).length;
