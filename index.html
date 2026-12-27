@@ -217,7 +217,7 @@ function editar(k, id, previa, ficha) {
     else if (tipo === "area") campo = `<textarea name="${col}" rows="4" ${req}>${esc(v)}</textarea>`;
     else campo = `<input name="${col}" type="${tipo}" value="${esc(v)}" ${tipo === "date" ? 'min="1900-01-01" max="2100-12-31"' : tipo === "number" ? 'min="1" step="1"' : ""} ${req}>`;
     return `<label>${rotulo}${campo}</label>`;
-  }).join("")}${k === "membros" ? `<label>Foto<input type="file" name="foto" accept="image/jpeg,image/png"></label>` : ""}<button class="bt">Salvar</button><button type="button" class="bt sec" onclick="abrir('${k}')">Cancelar</button><p class="msg" id="msg"></p></form>`);
+  }).join("")}${k === "membros" ? `<label>Foto${ficha?.foto ? ` (já veio da ficha; escolha outra só se quiser trocar)<img src="${URL.createObjectURL(ficha.foto)}" alt="Foto da ficha" style="display:block;max-width:140px;margin:6px 0">` : ""}<input type="file" name="foto" accept="image/jpeg,image/png"></label>` : ""}<button class="bt">Salvar</button><button type="button" class="bt sec" onclick="abrir('${k}')">Cancelar</button><p class="msg" id="msg"></p></form>`);
 
   $("f").onsubmit = async e => {
     e.preventDefault();
@@ -237,7 +237,7 @@ function editar(k, id, previa, ficha) {
       const {error: semAnexo} = await db.storage.from("documentos").upload(`anexos/${salvo.id}/${Date.now()}_Ficha-de-cadastro.pdf`, ficha, {contentType:"application/pdf"});
       if (semAnexo) alert("Cadastro salvo, mas a ficha não foi anexada. Anexe pelo botão Anexos.");
     }
-    const foto = e.target.elements.foto?.files[0];
+    const foto = e.target.elements.foto?.files[0] || (!reg && ficha?.foto);
     if (foto) {
       try {
         const caminho = `${salvo.id}.jpg`;
@@ -747,11 +747,62 @@ async function lerFicha(input) {
 }
 
 /* ===== Leitura gratuita de ficha em PDF digitada (não lê foto nem letra à mão) ===== */
+/* Procura a imagem colada no quadro "Foto" da ficha e devolve um JPG (ou null) */
+async function fotoDaFicha(pagina, rotulo, textos) {
+  const {OPS, Util} = pdfjsLib;
+  const lista = await pagina.getOperatorList();
+  let m = [1,0,0,1,0,0];
+  const pilha = [], imagens = [];
+  lista.fnArray.forEach((op, i) => {
+    const a = lista.argsArray[i];
+    if (op === OPS.save) pilha.push(m);
+    else if (op === OPS.restore) m = pilha.pop() || m;
+    else if (op === OPS.transform) m = Util.transform(m, a);
+    else if (op === OPS.paintFormXObjectBegin) { pilha.push(m); if (a[0]) m = Util.transform(m, a[0]); }
+    else if (op === OPS.paintFormXObjectEnd) m = pilha.pop() || m;
+    else if (op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject || (OPS.paintJpegXObject && op === OPS.paintJpegXObject)) {
+      const xs = [m[4], m[4] + m[0], m[4] + m[2], m[4] + m[0] + m[2]], ys = [m[5], m[5] + m[1], m[5] + m[3], m[5] + m[1] + m[3]];
+      imagens.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
+    }
+  });
+  // só vale a imagem que está no lugar da palavra "Foto"
+  const centro = rotulo.x + (rotulo.w || 20) / 2;
+  const q = imagens.find(([x1, y1, x2, y2]) => Math.abs((x1 + x2) / 2 - centro) <= 50 && y1 >= rotulo.y - 60 && y1 <= rotulo.y + 50 && x2 - x1 >= 35 && x2 - x1 <= 200 && y2 - y1 >= 35 && y2 - y1 <= 230);
+  if (!q) return null;
+  const vista = pagina.getViewport({scale:5});
+  const c = document.createElement("canvas");
+  c.width = vista.width; c.height = vista.height;
+  await pagina.render({canvasContext:c.getContext("2d"), viewport:vista}).promise;
+  const [a1, b1, a2, b2] = vista.convertToViewportRectangle(q);
+  let x = Math.round(Math.min(a1, a2)), y = Math.round(Math.min(b1, b2)), w = Math.round(Math.abs(a2 - a1)), h = Math.round(Math.abs(b2 - b1));
+  // apaga os textos da ficha (título, "Foto") que encostam no quadro
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff";
+  for (const i of textos) {
+    const alt = i.h || 14;
+    const [p1, q1, p2, q2] = vista.convertToViewportRectangle([i.x - 1, i.y - alt * .3, i.x + (i.w || 0) + 1, i.y + alt]);
+    g.fillRect(Math.min(p1, p2), Math.min(q1, q2), Math.abs(p2 - p1), Math.abs(q2 - q1));
+  }
+  // tira as sobras brancas em volta da foto
+  const px = c.getContext("2d").getImageData(x, y, w, h).data;
+  let e = w, d = 0, t = h, f = 0;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const n = (j * w + i) * 4;
+    if (px[n] < 250 || px[n+1] < 250 || px[n+2] < 250) { e = Math.min(e, i); d = Math.max(d, i); t = Math.min(t, j); f = Math.max(f, j); }
+  }
+  if (d - e < 50 || f - t < 50) return null;
+  const corte = document.createElement("canvas");
+  const b = Math.round((d - e) * .015); e += b; d -= b; t += b; f -= b; // tira o filete da moldura
+  corte.width = d - e + 1; corte.height = f - t + 1;
+  corte.getContext("2d").drawImage(c, x + e, y + t, corte.width, corte.height, 0, 0, corte.width, corte.height);
+  return new Promise(ok => corte.toBlob(ok, "image/jpeg", .92));
+}
+
 async function dadosDaFicha(arquivo) {
   pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   const pdf = await pdfjsLib.getDocument({data:await arquivo.arrayBuffer()}).promise;
   const pagina = await pdf.getPage(1);
-  const itens = (await pagina.getTextContent()).items.filter(i => i.str.trim()).map(i => ({t:i.str, x:i.transform[4], y:i.transform[5], w:i.width}));
+  const itens = (await pagina.getTextContent()).items.filter(i => i.str.trim()).map(i => ({t:i.str, x:i.transform[4], y:i.transform[5], w:i.width, h:i.height}));
   // texto preenchido em campos ou caixas de texto do PDF
   for (const a of await pagina.getAnnotations()) {
     const t = [a.fieldValue, a.contentsObj?.str].find(v => typeof v === "string" && v.trim());
@@ -821,6 +872,8 @@ async function dadosDaFicha(arquivo) {
     const opcao = itens.filter(i => Math.abs(i.y - marca.y) <= 11 && i.x < marca.x && /solteir|casad|divorciad|vi[úu]v|est[áa]vel|mora/i.test(i.t)).sort((a, b) => b.x - a.x)[0];
     if (opcao) achados.marital_status = [[/solteir/i,"Solteiro(a)"],[/casad/i,"Casado(a)"],[/divorci/i,"Divorciado(a)"],[/vi[úu]v/i,"Viúvo(a)"],[/est[áa]vel/i,"União estável"],[/mora/i,"Mora junto"]].find(o => o[0].test(opcao.t))[1];
   }
+  const rotuloFoto = itens.find(i => /^\s*foto\s*$/i.test(i.t));
+  if (rotuloFoto) try { arquivo.foto = await fotoDaFicha(pagina, rotuloFoto, itens); } catch (e) { console.warn("foto da ficha", e); }
   return achados;
 }
 const chaveNome = n => (n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -836,7 +889,7 @@ async function fichasEmLote(arquivos) {
   tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Conferir fichas (${lote.length})</h2>
     <p>Confira cada linha. Complete o que faltou e desmarque o que não quiser cadastrar.</p>
     <div class="area"><table><thead><tr><th>Cadastrar</th><th>Arquivo</th><th>Número</th><th>Nome completo</th><th>Nascimento</th><th>Telefone</th><th>Sexo</th><th>Resultado</th></tr></thead><tbody>${lote.map((f, i) => `<tr id="l${i}">
-      <td><input type="checkbox" class="caixa marcar" ${f.a.size > 10e6 ? "disabled" : "checked"}></td><td><small>${esc(f.a.name)}</small></td>
+      <td><input type="checkbox" class="caixa marcar" ${f.a.size > 10e6 ? "disabled" : "checked"}></td><td><small>${esc(f.a.name)}</small>${f.a.foto ? `<br><img src="${URL.createObjectURL(f.a.foto)}" alt="" style="max-width:60px">` : "<br><small>sem foto</small>"}</td>
       <td><input class="num" type="number" min="1" step="1" style="width:6em"></td>
       <td><input class="nome" value="${esc(f.full_name || "")}" style="min-width:14em"></td>
       <td><input class="nasc" type="date" min="1900-01-01" max="2100-12-31" value="${f.birth_date || ""}"></td>
@@ -868,7 +921,14 @@ async function salvarLote(botao) {
       if (error) { res.textContent = /members_numero_unico/.test(error.message) ? "Número já em uso" : error.message; pendentes++; continue; }
       existentes.push(salvo); feitos++; marca.checked = false; marca.disabled = true;
       const {error: semAnexo} = await db.storage.from("documentos").upload(`anexos/${salvo.id}/${Date.now()}_Ficha-de-cadastro.pdf`, f.a, {contentType:"application/pdf"});
-      res.textContent = semAnexo ? "Cadastrado, mas a ficha não foi anexada" : "✅ Cadastrado";
+      let semFoto = false;
+      if (f.a.foto) {
+        const caminho = `${salvo.id}.jpg`;
+        let {error: erroFoto} = await db.storage.from("fotos").upload(caminho, f.a.foto, {upsert:true, contentType:"image/jpeg"});
+        if (!erroFoto) ({error: erroFoto} = await db.from("members").update({photo_url:caminho}).eq("id", salvo.id));
+        semFoto = !!erroFoto;
+      }
+      res.textContent = semFoto ? "Cadastrado, mas a foto não foi salva" : semAnexo ? "Cadastrado, mas a ficha não foi anexada" : "✅ Cadastrado";
     }
     $("msg").textContent = `${feitos} cadastrado(s).${pendentes ? ` ${pendentes} com pendência: corrija e clique de novo.` : ""}`;
   } catch (e) { $("msg").textContent = "Parou por um erro: " + e.message; }
