@@ -168,7 +168,7 @@ async function abrir(k) {
     lista = await todos(tabela, ordem);
     if (k === "membros") lista.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity) || 0);
     selecionados.clear();
-    tela(`${voltar}<h2>${M[k][1]}</h2><button class="bt" onclick="editar('${k}')">Novo registro</button>${k === "membros" ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar pela ficha em PDF<input type="file" accept="application/pdf" hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
+    tela(`${voltar}<h2>${M[k][1]}</h2><button class="bt" onclick="editar('${k}')">Novo registro</button>${k === "membros" ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF (uma ou várias)<input type="file" accept="application/pdf" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
       <input placeholder="Pesquisar" oninput="filtrar('${k}',this.value)">
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
@@ -712,9 +712,59 @@ async function dadosDaFicha(arquivo) {
   }
   return achados;
 }
+const chaveNome = n => (n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+let lote = [];
+async function fichasEmLote(arquivos) {
+  lote = [];
+  for (const [i, a] of arquivos.entries()) {
+    $("avisoPdf").textContent = `Lendo ficha ${i + 1} de ${arquivos.length}...`;
+    let achados = {}, problema = a.size > 10e6 ? "Arquivo passa de 10 MB" : "";
+    if (!problema) try { achados = await dadosDaFicha(a); } catch (e) { problema = "Não foi possível abrir o PDF"; }
+    lote.push({a, problema, ...achados});
+  }
+  tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Conferir fichas (${lote.length})</h2>
+    <p>Confira cada linha. Complete o que faltou e desmarque o que não quiser cadastrar.</p>
+    <div class="area"><table><thead><tr><th>Cadastrar</th><th>Arquivo</th><th>Número</th><th>Nome completo</th><th>Nascimento</th><th>Sexo</th><th>Resultado</th></tr></thead><tbody>${lote.map((f, i) => `<tr id="l${i}">
+      <td><input type="checkbox" class="caixa marcar" ${f.a.size > 10e6 ? "disabled" : "checked"}></td><td><small>${esc(f.a.name)}</small></td>
+      <td><input class="num" type="number" min="1" step="1" style="width:6em"></td>
+      <td><input class="nome" value="${esc(f.full_name || "")}" style="min-width:14em"></td>
+      <td><input class="nasc" type="date" min="1900-01-01" max="2100-12-31" value="${f.birth_date || ""}"></td>
+      <td><select class="sexo"><option value="">-</option><option>Feminino</option><option>Masculino</option></select></td>
+      <td class="res">${esc(f.problema)}</td></tr>`).join("")}</tbody></table></div>
+    <button class="bt" onclick="salvarLote(this)">Cadastrar marcados</button><p class="msg" id="msg"></p>`);
+}
+async function salvarLote(botao) {
+  botao.disabled = true;
+  let feitos = 0, pendentes = 0;
+  try {
+    const existentes = await todos("members", "full_name");
+    for (const [i, f] of lote.entries()) {
+      const tr = $("l" + i), v = c => tr.querySelector(c).value.trim(), res = tr.querySelector(".res"), marca = tr.querySelector(".marcar");
+      if (!marca.checked) continue;
+      $("msg").textContent = `Salvando ${i + 1} de ${lote.length}...`;
+      const nome = v(".nome");
+      if (!nome) { res.textContent = "Falta o nome"; pendentes++; continue; }
+      const igual = existentes.find(m => chaveNome(m.full_name) === chaveNome(nome) && (!m.birth_date || !v(".nasc") || m.birth_date === v(".nasc")));
+      if (igual) { res.textContent = "Já cadastrado, não foi repetido"; marca.checked = false; continue; }
+      const dados = {full_name:nome, status:"ativo", cargo:"Membro"};
+      if (v(".nasc")) dados.birth_date = v(".nasc");
+      if (v(".num")) dados.numero = v(".num");
+      if (v(".sexo")) dados.sexo = v(".sexo");
+      const {data: salvo, error} = await db.from("members").insert(dados).select().single();
+      if (error) { res.textContent = /members_numero_unico/.test(error.message) ? "Número já em uso" : error.message; pendentes++; continue; }
+      existentes.push(salvo); feitos++; marca.checked = false; marca.disabled = true;
+      const {error: semAnexo} = await db.storage.from("documentos").upload(`anexos/${salvo.id}/${Date.now()}_Ficha-de-cadastro.pdf`, f.a, {contentType:"application/pdf"});
+      res.textContent = semAnexo ? "Cadastrado, mas a ficha não foi anexada" : "✅ Cadastrado";
+    }
+    $("msg").textContent = `${feitos} cadastrado(s).${pendentes ? ` ${pendentes} com pendência: corrija e clique de novo.` : ""}`;
+  } catch (e) { $("msg").textContent = "Parou por um erro: " + e.message; }
+  botao.disabled = false;
+}
+
 async function fichaPdf(input) {
   const a = input.files[0];
   if (!a) return;
+  if (input.files.length > 1) return fichasEmLote([...input.files]);
   const aviso = $("avisoPdf");
   if (a.size > 10e6) return aviso.textContent = "O arquivo passa de 10 MB.";
   aviso.textContent = "Lendo a ficha...";
