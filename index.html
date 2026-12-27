@@ -149,14 +149,14 @@ async function entrou() {
 const GRUPOS = [
   
   ["Cultos e agenda", "#fff3dc", ["cultos","frequencia","agenda","ministerios"]],
-  ["Cuidado pastoral", "#fde8ec", ["visitas","familias","oracao"]],
+  ["Cuidado pastoral", "#fde8ec", ["visitantes","visitas","familias","oracao"]],
   ["Comunicação", "#e3f6ee", ["comunicados","devocionais"]],
   ["Administração", "#f0eafd", ["movimentacao","relatorios","modelos","backup"]]
 ];
 
 async function inicio() {
   if (!perfil) return;
-  const principais = ["membros","fichas","convertidos","visitantes","batismos","apresentacoes","aniversarios"];
+  const principais = ["membros","batismos","aniversarios","apresentacoes","fichas","convertidos"];
   tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${(M[k]||EXTRAS[k])[0]}</span>${(M[k]||EXTRAS[k])[1]}<em id="n_${k}"></em></button>`).join("")}</div><div id="painelNiver"></div>${GRUPOS.map(([titulo, cor, itens]) => {
     const chaves = itens.filter(pode);
     return chaves.length ? `<h3>${titulo}</h3><div class="grade">${chaves.map(k => {
@@ -403,10 +403,10 @@ async function painelNiver() {
     const area = $("painelNiver");
     if (!area) return;
     const deHoje = niver.filter(m => faltam(m.birth_date) === 0);
-    const proximos = niver.filter(m => faltam(m.birth_date) > 0 && faltam(m.birth_date) <= 30)
-      .sort((a,b) => faltam(a.birth_date) - faltam(b.birth_date)).slice(0,5);
+    const proximos = niver.filter(m => faltam(m.birth_date) > 0 && faltam(m.birth_date) <= 7)
+      .sort((a,b) => faltam(a.birth_date) - faltam(b.birth_date));
     area.innerHTML = `<h3>🎂 Aniversariantes de hoje</h3>${deHoje.map(cartaoNiver).join("") || "<p>Nenhum hoje.</p>"}
-      <h3>Próximos aniversários</h3>${proximos.map(cartaoNiver).join("") || "<p>Nenhum nos próximos 30 dias.</p>"}
+      <h3>Próximos aniversários</h3>${proximos.map(cartaoNiver).join("") || "<p>Nenhum nos próximos 7 dias.</p>"}
       <button class="bt sec" onclick="abrir('aniversarios')">Ver calendário</button>`;
     mostrarFotos();
   } catch (e) { if ($("painelNiver")) $("painelNiver").innerHTML = `<p class="msg">${esc(e.message)}</p>`; }
