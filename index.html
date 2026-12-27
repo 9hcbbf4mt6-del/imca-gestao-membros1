@@ -167,7 +167,7 @@ async function abrir(k) {
     if (campos.some(c => c[2] === "@cultos")) refs["@cultos"] = (await todos("cultos","data_culto")).map(c => [c.id, `${c.titulo} (${mostra(c.data_culto,"datetime-local")})`]);
     lista = await todos(tabela, ordem);
     selecionados.clear();
-    tela(`${voltar}<h2>${M[k][1]}</h2><button class="bt" onclick="editar('${k}')">Novo registro</button>
+    tela(`${voltar}<h2>${M[k][1]}</h2><button class="bt" onclick="editar('${k}')">Novo registro</button>${k === "membros" ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar pela ficha em PDF<input type="file" accept="application/pdf" hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
       <input placeholder="Pesquisar" oninput="filtrar('${k}',this.value)">
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
@@ -203,7 +203,7 @@ function paraCampo(v, tipo) {
   return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
 }
 
-function editar(k, id, previa) {
+function editar(k, id, previa, ficha) {
   const [, nome, tabela, , campos] = M[k];
   const reg = lista.find(r => r.id === id);
   const valores = reg || {...(k === "membros" ? {data_membro:hoje(), cargo:"Membro", status:"ativo"} : {}), ...previa};
@@ -231,6 +231,10 @@ function editar(k, id, previa) {
     const q = reg ? db.from(tabela).update(dados).eq("id", reg.id) : db.from(tabela).insert(dados);
     const {data: salvo, error} = await q.select().single();
     if (error) { botao.disabled = false; $("msg").textContent = "Não foi possível salvar: " + error.message; return; }
+    if (ficha && !reg) {
+      const {error: semAnexo} = await db.storage.from("documentos").upload(`anexos/${salvo.id}/${Date.now()}_Ficha-de-cadastro.pdf`, ficha, {contentType:"application/pdf"});
+      if (semAnexo) alert("Cadastro salvo, mas a ficha não foi anexada. Anexe pelo botão Anexos.");
+    }
     const foto = e.target.elements.foto?.files[0];
     if (foto) {
       try {
@@ -678,6 +682,47 @@ async function lerFicha(input) {
     editar("membros", null, achados);
     $("msg").textContent = "Confira todos os dados com a ficha antes de salvar.";
   } catch (e) { aviso.textContent = e.message; }
+}
+
+/* ===== Leitura gratuita de ficha em PDF digitada (não lê foto nem letra à mão) ===== */
+async function dadosDaFicha(arquivo) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const pdf = await pdfjsLib.getDocument({data:await arquivo.arrayBuffer()}).promise;
+  const pagina = await pdf.getPage(1);
+  const itens = (await pagina.getTextContent()).items.filter(i => i.str.trim()).map(i => ({t:i.str, x:i.transform[4], y:i.transform[5]}));
+  // texto preenchido em campos ou caixas de texto do PDF
+  for (const a of await pagina.getAnnotations()) {
+    const t = [a.fieldValue, a.contentsObj?.str].find(v => typeof v === "string" && v.trim());
+    if (t) itens.push({t, x:a.rect[0], y:a.rect[1]});
+  }
+  const linha = rotulo => {
+    const r = itens.find(i => rotulo.test(i.t));
+    if (!r) return "";
+    return itens.filter(i => Math.abs(i.y - r.y) <= 7).sort((a, b) => a.x - b.x).map(i => i.t).join(" ").replace(/\s+/g, " ");
+  };
+  const achados = {};
+  const nome = (linha(/nome completo/i).match(/nome completo\s*:?(.*)/i)?.[1] || "").replace(/\bfoto\b/i, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+  if (nome.length > 3) achados.full_name = nome;
+  const trecho = (linha(/data (de )?nascimento/i).match(/nascimento\s*:?(.*?)(CPF|$)/i)?.[1] || "").replace(/[\s_]/g, "");
+  const d = trecho.match(/(\d{1,2})\D{0,3}(\d{1,2})\D{0,3}((?:19|20)\d{2})/);
+  if (d) {
+    const iso = `${d[3]}-${d[2].padStart(2,"0")}-${d[1].padStart(2,"0")}`, data = new Date(iso + "T12:00:00Z");
+    if (!isNaN(data) && data.toISOString().startsWith(iso)) achados.birth_date = iso;
+  }
+  return achados;
+}
+async function fichaPdf(input) {
+  const a = input.files[0];
+  if (!a) return;
+  const aviso = $("avisoPdf");
+  if (a.size > 10e6) return aviso.textContent = "O arquivo passa de 10 MB.";
+  aviso.textContent = "Lendo a ficha...";
+  try {
+    const achados = await dadosDaFicha(a);
+    editar("membros", null, achados, a);
+    const faltou = [!achados.full_name && "o nome", !achados.birth_date && "a data de nascimento"].filter(Boolean);
+    $("msg").textContent = faltou.length ? `Não consegui ler ${faltou.join(" e ")}. Digite olhando a ficha. A ficha será anexada ao salvar.` : "Confira o nome e a data com a ficha. Ela será anexada ao salvar.";
+  } catch (e) { aviso.textContent = "Não foi possível abrir o PDF: " + e.message; }
 }
 
 /* ===== Acesso do membro (criado pela equipe) ===== */
