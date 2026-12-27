@@ -2,7 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10294b">
 <title>IMCA | Gestão de Membros</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -10,863 +11,2317 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f5f7fa;color:#243047;font-family:Arial,sans-serif}
-header{background:#142b4a;color:white;padding:20px}
-header h1{font-size:22px;margin:0}
-header p{color:#e5c36a;margin:7px 0 0}
-main{max-width:1100px;margin:auto;padding:15px}
-h2{font-size:20px}
-button{border:0;border-radius:9px;padding:11px 14px;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.5;cursor:not-allowed}
-.primary{background:#17395e;color:white}
-.secondary{background:#e8edf3;color:#243047}
-.danger{background:#fce8e8;color:#a12626}
-.gold{background:#e5c36a;color:#142b4a}
-.card{background:white;border:1px solid #e1e5eb;border-radius:14px;padding:15px 8px;text-align:center;color:#243047;min-height:125px}
-.card h3{font-size:14px;margin:9px 0 5px}
-.card .count{font-size:13px;color:#687386}
-.icon{width:49px;height:49px;border-radius:15px;margin:auto;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:bold}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
-.main-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.panel{background:white;border-radius:13px;padding:17px;margin:14px 0;border:1px solid #e5e8ed}
-input,select,textarea{display:block;width:100%;padding:12px;border:1px solid #d8dce3;border-radius:8px;margin:6px 0 14px;font-size:15px;background:white;color:#243047}
-textarea{min-height:85px}
-label{font-size:13px;font-weight:bold}
-.record{background:white;border:1px solid #e2e5e9;border-radius:10px;padding:13px;margin:10px 0;overflow-wrap:anywhere}
-.record strong{display:block;margin-bottom:8px}
-.muted{color:#687386;font-size:13px}
-.actions,.toolbar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:10px}
-.actions button{font-size:12px;padding:9px}
-.hidden{display:none!important}
-.statgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.stat{padding:15px;background:#f0f3f7;border-radius:10px}
-.stat b{font-size:23px;display:block;color:#17395e;margin-top:5px}
-.section-title{font-size:16px;margin:22px 0 10px}
-#mensagem{padding:10px;border-radius:8px;background:#edf1f6;margin:10px 0;font-size:13px}
-.checkrow{display:flex;gap:10px;align-items:center;padding:10px;border-bottom:1px solid #eee}
-.checkrow input{width:auto;margin:0}
-footer{text-align:center;color:#687386;padding:25px;font-size:12px}
-@media(min-width:650px){
-.grid{grid-template-columns:repeat(3,1fr)}
-.main-grid{grid-template-columns:repeat(4,1fr)}
-.statgrid{grid-template-columns:repeat(4,1fr)}
+:root {
+  --azul:#10294b;
+  --azul2:#1b426c;
+  --dourado:#c49a42;
+  --fundo:#f5f7fa;
+  --texto:#263449;
+  --branco:#fff;
+  --borda:#e1e6ed;
+  --verde:#27845b;
+  --vermelho:#c94a4a;
 }
-@media print{
-header,.no-print,button{display:none!important}
-body{background:white}
-main{max-width:none;padding:0}
-.panel{border:0}
+
+* {
+  box-sizing:border-box;
+}
+
+body {
+  margin:0;
+  background:var(--fundo);
+  color:var(--texto);
+  font-family:Arial, sans-serif;
+}
+
+button,input,select,textarea {
+  font:inherit;
+}
+
+button {
+  cursor:pointer;
+}
+
+#app {
+  min-height:100vh;
+}
+
+header {
+  background:var(--azul);
+  color:white;
+  padding:17px 20px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+
+.marca {
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+
+.logo {
+  width:43px;
+  height:43px;
+  border-radius:50%;
+  background:var(--dourado);
+  color:var(--azul);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:bold;
+  font-size:17px;
+}
+
+header h1 {
+  font-size:17px;
+  margin:0;
+}
+
+header small {
+  display:block;
+  color:#dce5ef;
+  margin-top:4px;
+}
+
+#botaoSair {
+  background:transparent;
+  border:1px solid #ffffff70;
+  color:white;
+  border-radius:8px;
+  padding:8px 12px;
+}
+
+main {
+  max-width:1150px;
+  margin:auto;
+  padding:20px;
+  padding-bottom:90px;
+}
+
+h2 {
+  color:var(--azul);
+  margin-top:5px;
+}
+
+.subtitulo {
+  color:#718096;
+  font-size:14px;
+  line-height:1.5;
+}
+
+.painel {
+  background:white;
+  border:1px solid var(--borda);
+  border-radius:14px;
+  padding:17px;
+  margin-bottom:17px;
+}
+
+.resumo {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:12px;
+}
+
+.numero {
+  font-size:25px;
+  font-weight:bold;
+  color:var(--azul);
+  margin-top:8px;
+}
+
+.modulos {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:13px;
+}
+
+.modulo {
+  background:white;
+  border:1px solid var(--borda);
+  border-radius:13px;
+  padding:17px 10px;
+  min-height:105px;
+  text-align:center;
+  color:var(--texto);
+  transition:.2s;
+}
+
+.modulo:active {
+  transform:scale(.97);
+}
+
+.modulo .icone {
+  display:block;
+  font-size:27px;
+  margin-bottom:9px;
+}
+
+.modulo strong {
+  font-size:13px;
+}
+
+.modulo.principal {
+  min-height:125px;
+  border-top:4px solid var(--dourado);
+}
+
+.modulo.principal .icone {
+  font-size:34px;
+}
+
+.modulo.secundario {
+  min-height:88px;
+  padding:12px 7px;
+}
+
+.modulo.secundario .icone {
+  font-size:23px;
+}
+
+button.primario {
+  background:var(--azul);
+  color:white;
+  border:0;
+  padding:11px 17px;
+  border-radius:8px;
+}
+
+button.secundario {
+  background:#edf1f6;
+  color:var(--azul);
+  border:0;
+  padding:11px 17px;
+  border-radius:8px;
+}
+
+button.perigo {
+  background:var(--vermelho);
+  color:white;
+  border:0;
+  padding:10px 15px;
+  border-radius:8px;
+}
+
+input,select,textarea {
+  width:100%;
+  padding:11px;
+  border:1px solid #d5dce5;
+  border-radius:8px;
+  margin-top:6px;
+  margin-bottom:13px;
+  background:white;
+  color:var(--texto);
+}
+
+label {
+  font-size:13px;
+  font-weight:bold;
+  color:var(--azul);
+}
+
+textarea {
+  min-height:90px;
+  resize:vertical;
+}
+
+.grade-formulario {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:12px;
+}
+
+.campo {
+  min-width:0;
+}
+
+.acoes {
+  display:flex;
+  flex-wrap:wrap;
+  gap:9px;
+  margin-top:12px;
+}
+
+.tabela-area {
+  overflow-x:auto;
+}
+
+table {
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+}
+
+th,td {
+  border-bottom:1px solid var(--borda);
+  padding:12px 9px;
+  text-align:left;
+}
+
+th {
+  color:var(--azul);
+  background:#f4f6f9;
+}
+
+.mensagem {
+  padding:12px;
+  border-radius:8px;
+  margin:10px 0;
+  background:#edf3fa;
+  color:var(--azul);
+  font-size:13px;
+}
+
+.oculto {
+  display:none !important;
+}
+
+.login {
+  max-width:410px;
+  margin:65px auto;
+  padding:25px;
+  background:white;
+  border-radius:16px;
+  border:1px solid var(--borda);
+  box-shadow:0 8px 30px #10294b12;
+}
+
+.login .logo {
+  margin:0 auto 15px;
+  width:65px;
+  height:65px;
+  font-size:22px;
+}
+
+.login h2 {
+  text-align:center;
+}
+
+.login button {
+  width:100%;
+}
+
+nav {
+  position:fixed;
+  bottom:0;
+  left:0;
+  right:0;
+  background:white;
+  border-top:1px solid var(--borda);
+  display:flex;
+  justify-content:space-around;
+  padding:9px 3px;
+  z-index:10;
+}
+
+nav button {
+  border:0;
+  background:none;
+  color:var(--azul);
+  font-size:11px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+}
+
+nav span {
+  font-size:21px;
+}
+
+@media(max-width:700px) {
+  main {
+    padding:13px;
+    padding-bottom:90px;
+  }
+
+  .resumo {
+    grid-template-columns:repeat(2,1fr);
+  }
+
+  .modulos {
+    grid-template-columns:repeat(2,1fr);
+    gap:9px;
+  }
+
+  .grade-formulario {
+    grid-template-columns:1fr;
+  }
+
+  header h1 {
+    font-size:15px;
+  }
 }
 </style>
 </head>
 
 <body>
+
+<div id="app">
+
 <header>
-<h1>IMCA | Gestão de Membros</h1>
-<p>Igreja Missionária Casa de Adoração</p>
+  <div class="marca">
+    <div class="logo">IMCA</div>
+    <div>
+      <h1>Igreja Missionária Casa de Adoração</h1>
+      <small>Gestão de Membros</small>
+    </div>
+  </div>
+
+  <button id="botaoSair" class="oculto" onclick="sair()">
+    Sair
+  </button>
 </header>
+
+<section id="telaLogin" class="login">
+  <div class="logo">IMCA</div>
+  <h2>Acesso ao aplicativo</h2>
+  <p class="subtitulo" style="text-align:center">
+    Entre com seu e-mail e senha autorizados.
+  </p>
+
+  <label>E-mail</label>
+  <input type="email" id="emailLogin" placeholder="Seu e-mail">
+
+  <label>Senha</label>
+  <input type="password" id="senhaLogin" placeholder="Sua senha">
+
+  <button class="primario" onclick="entrar()">
+    Entrar
+  </button>
+
+  <p id="erroLogin" class="mensagem oculto"></p>
+</section>
+
+<div id="areaAplicativo" class="oculto">
 
 <main>
 
-<section id="login" class="panel">
-<h2>Bem-vindo ao sistema IMCA</h2>
-<p class="muted">Entre com seu e-mail e senha autorizados.</p>
-<label>E-mail</label>
-<input id="email" type="email" autocomplete="username" placeholder="Seu e-mail">
-<label>Senha</label>
-<input id="senha" type="password" autocomplete="current-password" placeholder="Sua senha">
-<button class="primary" onclick="entrar()">Entrar no sistema</button>
-<div id="loginMsg" class="muted"></div>
+<section id="telaInicio">
+
+  <h2>Bem-vindo à IMCA</h2>
+  <p class="subtitulo">
+    Administração, organização e acompanhamento da igreja.
+  </p>
+
+  <div class="resumo">
+    <div class="painel">
+      <div>👥 Membros</div>
+      <div class="numero" id="totalMembros">0</div>
+    </div>
+
+    <div class="painel">
+      <div>🌱 Convertidos</div>
+      <div class="numero" id="totalConvertidos">0</div>
+    </div>
+
+    <div class="painel">
+      <div>💧 Batismos</div>
+      <div class="numero" id="totalBatismos">0</div>
+    </div>
+
+    <div class="painel">
+      <div>🤝 Visitantes</div>
+      <div class="numero" id="totalVisitantes">0</div>
+    </div>
+  </div>
+
+  <h2>Gestão da igreja</h2>
+
+  <div class="modulos">
+
+    <button class="modulo principal" onclick="abrirModulo('membros')">
+      <span class="icone">👥</span>
+      <strong>Membros</strong>
+    </button>
+
+    <button class="modulo principal" onclick="abrirModulo('convertidos')">
+      <span class="icone">🌱</span>
+      <strong>Novos convertidos</strong>
+    </button>
+
+    <button class="modulo principal" onclick="abrirModulo('batismos')">
+      <span class="icone">💧</span>
+      <strong>Batismos</strong>
+    </button>
+
+    <button class="modulo principal" onclick="abrirModulo('visitantes')">
+      <span class="icone">🤝</span>
+      <strong>Visitantes</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('criancas')">
+      <span class="icone">🧒</span>
+      <strong>Crianças</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('apresentacoes')">
+      <span class="icone">👶</span>
+      <strong>Apresentações de bebês</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('movimentacao')">
+      <span class="icone">🔄</span>
+      <strong>Movimentação</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('carteirinhas')">
+      <span class="icone">🪪</span>
+      <strong>Carteirinhas</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('certificados')">
+      <span class="icone">📜</span>
+      <strong>Certificados</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('frequencia')">
+      <span class="icone">📋</span>
+      <strong>Frequência</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('ministerios')">
+      <span class="icone">⛪</span>
+      <strong>Ministérios</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('agenda')">
+      <span class="icone">📅</span>
+      <strong>Agenda</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('aniversarios')">
+      <span class="icone">🎂</span>
+      <strong>Aniversários</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('visitas')">
+      <span class="icone">🏠</span>
+      <strong>Visitas pastorais</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('familias')">
+      <span class="icone">❤️</span>
+      <strong>Acompanhamento familiar</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('oracao')">
+      <span class="icone">🙏</span>
+      <strong>Pedidos de oração</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('devocionais')">
+      <span class="icone">📖</span>
+      <strong>Devocionais</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('comunicados')">
+      <span class="icone">📢</span>
+      <strong>Comunicados</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('relatorios')">
+      <span class="icone">📊</span>
+      <strong>Relatórios</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('pendencias')">
+      <span class="icone">🔔</span>
+      <strong>Pendências</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('historico')">
+      <span class="icone">🕒</span>
+      <strong>Histórico de alterações</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('backup')">
+      <span class="icone">💾</span>
+      <strong>Backup</strong>
+    </button>
+
+    <button class="modulo secundario" onclick="abrirModulo('areaMembro')">
+      <span class="icone">🙋</span>
+      <strong>Área do membro</strong>
+    </button>
+
+  </div>
 </section>
 
-<section id="inicio" class="hidden">
-<div class="panel">
-<div class="toolbar">
-<strong>Gestão da Igreja</strong>
-<button class="secondary" onclick="sair()">Sair</button>
-</div>
-<p id="status" class="muted">Sistema IMCA</p>
-</div>
+<section id="telaModulo" class="oculto">
+  <div class="acoes">
+    <button class="secundario" onclick="voltar()">
+      ← Voltar
+    </button>
+  </div>
 
-<h2>Módulos principais</h2>
-<div id="menuPrincipal" class="main-grid"></div>
+  <h2 id="tituloModulo">Módulo</h2>
+  <p id="descricaoModulo" class="subtitulo"></p>
 
-<h2 class="section-title">Outros módulos</h2>
-<div id="menuSecundario" class="grid"></div>
-</section>
-
-<section id="modulo" class="hidden">
-<div class="panel">
-<div class="toolbar no-print">
-<button class="secondary" onclick="voltar()">← Início</button>
-<button class="secondary" onclick="carregar()">Atualizar</button>
-</div>
-<h2 id="titulo"></h2>
-<p id="descricao" class="muted"></p>
-<div id="conteudo"></div>
-</div>
-</section>
-
-<section id="relatorios" class="hidden">
-<div class="panel">
-<button class="secondary no-print" onclick="voltar()">← Início</button>
-<h2>Relatórios da IMCA</h2>
-<p class="muted">Quantidade de registros armazenados no sistema.</p>
-<div id="resumo" class="statgrid"></div>
-<button class="primary no-print" onclick="window.print()">Imprimir relatório</button>
-</div>
-</section>
-
-<section id="centralCertificados" class="hidden">
-<div class="panel">
-<div class="toolbar no-print">
-<button class="secondary" onclick="voltar()">← Início</button>
-<button class="secondary" onclick="carregarCentral()">Atualizar</button>
-</div>
-<h2>Central de Certificados</h2>
-<p class="muted">Selecione os documentos que deseja reunir em um único arquivo PDF.</p>
-<label>Filtrar por tipo</label>
-<select id="filtroDocumento" onchange="carregarCentral()">
-<option value="">Todos os documentos</option>
-<option value="certificado">Certificados</option>
-<option value="carteirinha">Carteirinhas</option>
-</select>
-<div class="toolbar no-print">
-<button class="secondary" onclick="selecionarTodos(true)">Selecionar todos</button>
-<button class="secondary" onclick="selecionarTodos(false)">Limpar seleção</button>
-</div>
-<div id="listaCertificados"></div>
-<p id="totalSelecionados" class="muted">Nenhum documento selecionado.</p>
-<button class="gold no-print" onclick="exportarSelecionados()">Gerar PDF único dos selecionados</button>
-<div id="msgCertificados" class="muted"></div>
-</div>
+  <div id="conteudoModulo"></div>
 </section>
 
 </main>
 
-<footer>IMCA © Igreja Missionária Casa de Adoração</footer>
+<nav id="menuInferior">
+  <button onclick="voltar()">
+    <span>🏠</span>Início
+  </button>
+
+  <button onclick="abrirModulo('membros')">
+    <span>👥</span>Membros
+  </button>
+
+  <button onclick="abrirModulo('agenda')">
+    <span>📅</span>Agenda
+  </button>
+
+  <button onclick="abrirModulo('comunicados')">
+    <span>📢</span>Avisos
+  </button>
+</nav>
+
+</div>
+</div>
+</body>
+</html>
 
 <script>
-(function(){
-"use strict";
+/* ==========================================
+   IMCA — PARTE 2
+   CONEXÃO, LOGIN E NAVEGAÇÃO
+========================================== */
 
-const URL="https://eopnslszotcdqxbjeiie.supabase.co";
-const KEY="sb_publishable_MNBqraJH6BuMnGg1H2LgoA_S6zjkLgm";
+const IMCA_CONFIG = {
+  url: "https://eopnslszotcdqxbjeiie.supabase.co",
+  chave: "sb_publishable_MNBqraJH6BuMnGg1H2LgoA_S6zjkLgm"
+};
 
-let db=null;
-let atual=null;
-let registros=[];
-let editando=null;
-let documentosSelecionados=new Set();
-let documentosCentral=[];
+const db = window.supabase.createClient(
+  IMCA_CONFIG.url,
+  IMCA_CONFIG.chave
+);
 
-const modulos=[
-{nome:"Membros",icone:"M",cor:"#dceaff",letra:"#1761a0",tabela:"membros",principal:true,campos:[
-["nome","Nome completo","text",1],
-["telefone","Telefone","tel"],
-["endereco","Endereço","text"],
-["data_nascimento","Data de nascimento","date"],
-["estado_civil","Estado civil","select",0,["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)"]],
-["veio_de_outra_igreja","Veio de outra igreja?","select",0,["Não","Sim"]],
-["igreja_anterior","Igreja anterior","text"],
-["teve_cargo","Já exerceu cargo?","select",0,["Não","Sim"]],
-["cargo_anterior","Cargo anterior","text"],
-["status","Situação","select",0,["ativo","inativo","transferido","afastado"]]
-]},
-{nome:"Novos convertidos",icone:"N",cor:"#e2f5e9",letra:"#23834a",tabela:"novos_convertidos",principal:true,campos:[
-["nome","Nome completo","text",1],
-["telefone","Telefone","tel"],
-["data_conversao","Data da conversão","date"],
-["observacoes","Acompanhamento e observações","textarea"],
-["acompanhado","Está sendo acompanhado?","select",0,["Não","Sim"]]
-]},
-{nome:"Batismos",icone:"B",cor:"#e0f3fa",letra:"#147b9b",tabela:"batismos",principal:true,campos:[
-["nome","Nome completo","text",1],
-["membro_id","ID do membro (opcional)","text"],
-["data_batismo","Data do batismo","date"],
-["observacoes","Observações","textarea"]
-]},
-{nome:"Visitantes",icone:"V",cor:"#fce9dc",letra:"#b65b25",tabela:"visitantes",principal:true,campos:[
-["nome","Nome completo","text",1],
-["telefone","Telefone","tel"],
-["data_visita","Data da visita","date"],
-["observacoes","Observações","textarea"],
-["retornou","Retornou?","select",0,["Não","Sim"]]
-]},
-{nome:"Movimentação",icone:"M",cor:"#eee7fb",letra:"#7045a5",tabela:"movimentacao_membros",campos:[
-["membro_id","ID do membro","text",1],
-["tipo","Tipo de movimentação","select",1,["Entrada","Transferência","Desligamento","Retorno","Falecimento","Outro"]],
-["descricao","Descrição","textarea"],
-["data_movimentacao","Data","date"]
-]},
-{nome:"Carteirinhas",icone:"C",cor:"#fff2d5",letra:"#a87913",tabela:"documentos_emitidos",tipo:"carteirinha",campos:[
-["membro_id","ID do membro","text",1],
-["observacoes","Observações","textarea"]
-]},
-{nome:"Certificados",icone:"C",cor:"#f9e4e6",letra:"#a83e52",tabela:"documentos_emitidos",tipo:"certificado",campos:[
-["membro_id","ID do membro (opcional)","text"],
-["observacoes","Observações","textarea"]
-]},
-{nome:"Frequência",icone:"F",cor:"#e1efff",letra:"#2e65a4",tabela:"frequencia",campos:[
-["membro_id","ID do membro","text",1],
-["culto_id","ID do culto","text",1],
-["presente","Presença","select",1,["Sim","Não"]]
-]},
-{nome:"Agenda",icone:"A",cor:"#fce9dc",letra:"#b65b25",tabela:"agenda",campos:[
-["titulo","Título do evento","text",1],
-["descricao","Descrição","textarea"],
-["inicio","Data e horário","datetime-local",1],
-["fim","Término","datetime-local"],
-["local","Local","text"],
-["ativo","Evento ativo?","select",0,["Sim","Não"]]
-]},
-{nome:"Aniversários",icone:"A",cor:"#fde5f1",letra:"#ad397b",especial:"aniversarios"},
-{nome:"Cultos",icone:"C",cor:"#e5edfb",letra:"#315c9c",tabela:"cultos",campos:[
-["titulo","Nome do culto","text",1],
-["data_culto","Data e horário","datetime-local",1],
-["descricao","Descrição","textarea"]
-]},
-{nome:"Ministérios",icone:"M",cor:"#e5f4e9",letra:"#287849",tabela:"ministerios",campos:[
-["nome","Nome do ministério","text",1],
-["descricao","Descrição","textarea"],
-["responsavel","Responsável","text"],
-["ativo","Ativo?","select",0,["Sim","Não"]]
-]},
-{nome:"Visitas pastorais",icone:"P",cor:"#e8e9fb",letra:"#5556a0",tabela:"visitas_pastorais",campos:[
-["membro_id","ID do membro (opcional)","text"],
-["data_visita","Data e horário","datetime-local"],
-["endereco","Endereço","text"],
-["observacoes","Relato da visita","textarea"]
-]},
-{nome:"Acompanhamento familiar",icone:"F",cor:"#fce8e8",letra:"#ad4444",tabela:"acompanhamento_familiar",campos:[
-["nome_familia","Nome da família","text",1],
-["endereco","Endereço","text"],
-["cesta_basica","Recebe cesta básica?","select",0,["Não","Sim"]],
-["observacoes","Acompanhamento","textarea"]
-]},
-{nome:"Pedidos de oração",icone:"O",cor:"#eee7fb",letra:"#7045a5",tabela:"pedidos_oracao",campos:[
-["nome","Nome (opcional)","text"],
-["pedido","Pedido de oração","textarea",1],
-["data_pedido","Data","date"],
-["status","Situação","select",0,["pendente","em oração","atendido"]]
-]},
-{nome:"Comunicados",icone:"C",cor:"#fff2d5",letra:"#a87913",tabela:"comunicados",campos:[
-["titulo","Título","text",1],
-["mensagem","Mensagem","textarea",1],
-["ativo","Publicado?","select",0,["Sim","Não"]]
-]},
-{nome:"Devocionais",icone:"D",cor:"#e2f5e9",letra:"#23834a",tabela:"devocionais",campos:[
-["titulo","Título","text",1],
-["conteudo","Conteúdo","textarea",1],
-["data_publicacao","Data de publicação","date"],
-["ativo","Publicado?","select",0,["Sim","Não"]]
-]},
-{nome:"Relatórios",icone:"R",cor:"#e5edfb",letra:"#315c9c",especial:"relatorios"}
+let usuarioAtual = null;
+let perfilAtual = null;
+let moduloAtual = null;
+let membroSelecionado = null;
+
+const modulosIMCA = {
+  membros: {
+    titulo: "Membros",
+    descricao: "Cadastro, consulta e acompanhamento dos membros."
+  },
+  convertidos: {
+    titulo: "Novos convertidos",
+    descricao: "Cadastro e acompanhamento de novos convertidos."
+  },
+  batismos: {
+    titulo: "Batismos",
+    descricao: "Registro e acompanhamento dos batismos."
+  },
+  visitantes: {
+    titulo: "Visitantes",
+    descricao: "Cadastro e acompanhamento de visitantes."
+  },
+  criancas: {
+    titulo: "Crianças",
+    descricao: "Cadastro e acompanhamento das crianças."
+  },
+  apresentacoes: {
+    titulo: "Apresentações de bebês",
+    descricao: "Registro das apresentações de bebês."
+  },
+  movimentacao: {
+    titulo: "Movimentação",
+    descricao: "Registro das movimentações de membros."
+  },
+  carteirinhas: {
+    titulo: "Carteirinhas",
+    descricao: "Emissão e consulta das carteirinhas."
+  },
+  certificados: {
+    titulo: "Certificados",
+    descricao: "Emissão e consulta de certificados."
+  },
+  frequencia: {
+    titulo: "Frequência",
+    descricao: "Controle de presença nos cultos."
+  },
+  ministerios: {
+    titulo: "Ministérios",
+    descricao: "Organização dos ministérios e departamentos."
+  },
+  agenda: {
+    titulo: "Agenda",
+    descricao: "Agenda de atividades e eventos da igreja."
+  },
+  aniversarios: {
+    titulo: "Aniversários",
+    descricao: "Calendário de aniversariantes."
+  },
+  visitas: {
+    titulo: "Visitas pastorais",
+    descricao: "Agenda e histórico de visitas."
+  },
+  familias: {
+    titulo: "Acompanhamento familiar",
+    descricao: "Acompanhamento de famílias e assistência."
+  },
+  oracao: {
+    titulo: "Pedidos de oração",
+    descricao: "Registro e acompanhamento dos pedidos."
+  },
+  devocionais: {
+    titulo: "Devocionais",
+    descricao: "Conteúdos devocionais."
+  },
+  comunicados: {
+    titulo: "Comunicados",
+    descricao: "Avisos e comunicados da igreja."
+  },
+  relatorios: {
+    titulo: "Relatórios",
+    descricao: "Relatórios administrativos."
+  },
+  pendencias: {
+    titulo: "Pendências",
+    descricao: "Pendências e tarefas da igreja."
+  },
+  historico: {
+    titulo: "Histórico de alterações",
+    descricao: "Registro das alterações realizadas."
+  },
+  backup: {
+    titulo: "Backup",
+    descricao: "Exportação e proteção dos dados."
+  },
+  areaMembro: {
+    titulo: "Área do membro",
+    descricao: "Consulta de informações pessoais."
+  }
+};
+
+/* LOGIN */
+
+async function entrar() {
+
+  const email = document.getElementById("emailLogin").value.trim();
+  const senha = document.getElementById("senhaLogin").value;
+
+  const erro = document.getElementById("erroLogin");
+
+  erro.classList.add("oculto");
+
+  if (!email || !senha) {
+    erro.textContent = "Informe seu e-mail e sua senha.";
+    erro.classList.remove("oculto");
+    return;
+  }
+
+  const { data, error } = await db.auth.signInWithPassword({
+    email,
+    password: senha
+  });
+
+  if (error) {
+    erro.textContent = "Não foi possível entrar. Confira seu acesso.";
+    erro.classList.remove("oculto");
+    return;
+  }
+
+  usuarioAtual = data.user;
+
+  await carregarPerfil();
+
+  mostrarAplicativo();
+
+}
+
+/* PERFIL */
+
+async function carregarPerfil() {
+
+  perfilAtual = null;
+
+  const { data, error } = await db
+    .from("perfis")
+    .select("*")
+    .eq("usuario_id", usuarioAtual.id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Erro ao carregar perfil:", error);
+    perfilAtual = "secretaria";
+    return;
+  }
+
+  perfilAtual = data?.perfil || "secretaria";
+
+}
+
+/* TELA PRINCIPAL */
+
+function mostrarAplicativo() {
+
+  document.getElementById("telaLogin").classList.add("oculto");
+  document.getElementById("areaAplicativo").classList.remove("oculto");
+  document.getElementById("botaoSair").classList.remove("oculto");
+
+  document.getElementById("telaInicio").classList.remove("oculto");
+  document.getElementById("telaModulo").classList.add("oculto");
+
+  atualizarContagens();
+
+}
+
+/* SAIR */
+
+async function sair() {
+
+  await db.auth.signOut();
+
+  usuarioAtual = null;
+  perfilAtual = null;
+  moduloAtual = null;
+
+  document.getElementById("areaAplicativo").classList.add("oculto");
+  document.getElementById("telaLogin").classList.remove("oculto");
+  document.getElementById("botaoSair").classList.add("oculto");
+
+}
+
+/* NAVEGAÇÃO */
+
+function abrirModulo(chave) {
+
+  const config = modulosIMCA[chave];
+
+  if (!config) {
+    alert("Módulo não encontrado.");
+    return;
+  }
+
+  moduloAtual = chave;
+
+  document.getElementById("telaInicio").classList.add("oculto");
+  document.getElementById("telaModulo").classList.remove("oculto");
+
+  document.getElementById("tituloModulo").textContent = config.titulo;
+  document.getElementById("descricaoModulo").textContent = config.descricao;
+
+  const conteudo = document.getElementById("conteudoModulo");
+
+  conteudo.innerHTML = `
+    <div class="painel">
+      <p>Carregando módulo...</p>
+    </div>
+  `;
+
+  if (typeof carregarModuloIMCA === "function") {
+    carregarModuloIMCA(chave);
+  } else {
+    conteudo.innerHTML = `
+      <div class="painel">
+        <p>Preparando funcionalidades do módulo.</p>
+      </div>
+    `;
+  }
+
+}
+
+function voltar() {
+
+  moduloAtual = null;
+
+  document.getElementById("telaModulo").classList.add("oculto");
+  document.getElementById("telaInicio").classList.remove("oculto");
+
+}
+
+/* CONTADORES */
+
+async function atualizarContagens() {
+
+  const consultas = [
+    ["membros", "totalMembros"],
+    ["novos_convertidos", "totalConvertidos"],
+    ["batismos", "totalBatismos"],
+    ["visitantes", "totalVisitantes"]
+  ];
+
+  for (const [tabela, elemento] of consultas) {
+
+    const { count, error } = await db
+      .from(tabela)
+      .select("*", {
+        count: "exact",
+        head: true
+      });
+
+    const campo = document.getElementById(elemento);
+
+    if (campo) {
+      campo.textContent = error ? "—" : (count ?? 0);
+    }
+
+  }
+
+}
+
+/* INICIALIZAÇÃO */
+
+async function inicializarIMCA() {
+
+  const { data, error } = await db.auth.getSession();
+
+  if (error) {
+    console.error(error);
+    return;
+  }
+
+  if (data.session) {
+
+    usuarioAtual = data.session.user;
+
+    await carregarPerfil();
+
+    mostrarAplicativo();
+
+  }
+
+  db.auth.onAuthStateChange(async (evento, sessao) => {
+
+    if (evento === "SIGNED_OUT") {
+
+      usuarioAtual = null;
+      perfilAtual = null;
+
+      document.getElementById("areaAplicativo").classList.add("oculto");
+      document.getElementById("telaLogin").classList.remove("oculto");
+      document.getElementById("botaoSair").classList.add("oculto");
+
+    }
+
+  });
+
+}
+
+window.entrar = entrar;
+window.sair = sair;
+window.abrirModulo = abrirModulo;
+window.voltar = voltar;
+window.atualizarContagens = atualizarContagens;
+window.dbIMCA = db;
+window.usuarioIMCA = () => usuarioAtual;
+window.perfilIMCA = () => perfilAtual;
+window.modulosIMCA = modulosIMCA;
+
+inicializarIMCA();
+
+</script>
+
+<script>
+/* ==========================================
+   IMCA — PARTE 3
+   CADASTRO E GESTÃO DE MEMBROS
+========================================== */
+
+const camposMembro = [
+  ["nome", "Nome completo", "text", true],
+  ["data_nascimento", "Data de nascimento", "date"],
+  ["telefone", "Telefone", "tel"],
+  ["email", "E-mail", "email"],
+  ["endereco", "Endereço completo", "text"],
+  ["estado_civil", "Estado civil", "select"],
+  ["veio_de_outra_igreja", "Veio de outra igreja?", "select"],
+  ["igreja_anterior", "Igreja anterior", "text"],
+  ["teve_cargo", "Já exerceu cargo?", "select"],
+  ["cargo_anterior", "Cargo anterior", "text"],
+  ["cargo", "Cargo atual", "text"],
+  ["data_ingresso", "Data de ingresso", "date"],
+  ["observacoes", "Observações", "textarea"]
 ];
-function el(id){return document.getElementById(id)}
-function texto(v){return v===null||v===undefined?"":String(v)}
 
-function tela(nome){
-["login","inicio","modulo","relatorios","centralCertificados"].forEach(id=>{
-el(id).classList.toggle("hidden",id!==nome);
-});
+let listaMembrosIMCA = [];
+let arquivoFichaIMCA = null;
+let fotoTemporariaIMCA = null;
+
+function campoMembroIMCA(nome, rotulo, tipo, valor = "") {
+
+  let html = "";
+
+  if (tipo === "select") {
+
+    let opcoes = [];
+
+    if (nome === "estado_civil") {
+      opcoes = [
+        "Solteiro(a)",
+        "Casado(a)",
+        "Divorciado(a)",
+        "Viúvo(a)"
+      ];
+    } else {
+      opcoes = ["Não", "Sim"];
+    }
+
+    html = `
+      <div class="campo">
+        <label>${rotulo}</label>
+        <select name="${nome}">
+          <option value="">Selecione</option>
+          ${opcoes.map(op => `
+            <option value="${op}" ${valor === op ? "selected" : ""}>
+              ${op}
+            </option>
+          `).join("")}
+        </select>
+      </div>
+    `;
+
+  } else if (tipo === "textarea") {
+
+    html = `
+      <div class="campo">
+        <label>${rotulo}</label>
+        <textarea name="${nome}">${valor || ""}</textarea>
+      </div>
+    `;
+
+  } else {
+
+    html = `
+      <div class="campo">
+        <label>${rotulo}${nome === "nome" ? " *" : ""}</label>
+        <input
+          name="${nome}"
+          type="${tipo}"
+          value="${valor || ""}"
+          ${nome === "nome" ? "required" : ""}
+        >
+      </div>
+    `;
+
+  }
+
+  return html;
 }
 
-function aviso(id,msg){el(id).textContent=msg}
+function telaCadastroMembroIMCA(membro = null) {
 
-function inicializar(){
-if(!window.supabase){
-aviso("loginMsg","Não foi possível carregar o Supabase. Verifique a internet.");
-return;
-}
-db=window.supabase.createClient(URL,KEY);
-db.auth.getSession().then(({data,error})=>{
-if(error){aviso("loginMsg",error.message);return}
-if(data.session)iniciarSistema();
-else tela("login");
-}).catch(e=>aviso("loginMsg",e.message));
+  membroSelecionado = membro ? membro.id : null;
 
-db.auth.onAuthStateChange((event,session)=>{
-if(event==="SIGNED_OUT")tela("login");
-});
-}
+  const dados = membro || {};
 
-async function entrar(){
-if(!db){aviso("loginMsg","A conexão ainda não foi carregada.");return}
-const email=el("email").value.trim();
-const password=el("senha").value;
-if(!email||!password){aviso("loginMsg","Preencha e-mail e senha.");return}
-aviso("loginMsg","Verificando acesso...");
-const {error}=await db.auth.signInWithPassword({email,password});
-if(error){aviso("loginMsg","Não foi possível entrar: "+error.message);return}
-iniciarSistema();
-}
+  document.getElementById("conteudoModulo").innerHTML = `
 
-async function sair(){
-if(db)await db.auth.signOut();
-tela("login");
-}
+    <div class="painel">
 
-async function iniciarSistema(){
-tela("inicio");
-aviso("status","Acesso autenticado. Sistema IMCA.");
-const principal=el("menuPrincipal");
-const secundario=el("menuSecundario");
-principal.innerHTML="";
-secundario.innerHTML="";
+      <h3>${membro ? "Editar membro" : "Novo membro"}</h3>
 
-for(const m of modulos){
-if(m.especial==="relatorios")continue;
-const b=document.createElement("button");
-b.className="card";
-const icon=document.createElement("div");
-icon.className="icon";
-icon.textContent=m.icone;
-icon.style.background=m.cor;
-icon.style.color=m.letra;
-const h=document.createElement("h3");
-h.textContent=m.nome;
-b.append(icon,h);
+      <p class="subtitulo">
+        Preencha os dados manualmente ou anexe a ficha para consulta.
+        Confira as informações antes de salvar.
+      </p>
 
-if(m.principal){
-const count=document.createElement("div");
-count.className="count";
-count.id="count_"+m.tabela;
-count.textContent="Consultando...";
-b.appendChild(count);
-b.onclick=()=>abrir(m);
-principal.appendChild(b);
-}else{
-b.onclick=()=>abrir(m);
-secundario.appendChild(b);
-}
-}
+      <form id="formMembroIMCA">
 
-const cert=document.createElement("button");
-cert.className="card";
-cert.innerHTML='<div class="icon" style="background:#f9e4e6;color:#a83e52">PDF</div><h3>Central de Certificados</h3>';
-cert.onclick=abrirCentral;
-secundario.appendChild(cert);
+        <div class="grade-formulario">
 
-const rel=modulos.find(m=>m.especial==="relatorios");
-const rb=document.createElement("button");
-rb.className="card";
-rb.innerHTML='<div class="icon" style="background:#e5edfb;color:#315c9c">R</div><h3>Relatórios</h3>';
-rb.onclick=()=>abrir(rel);
-secundario.appendChild(rb);
+          ${camposMembro.map(c =>
+            campoMembroIMCA(
+              c[0],
+              c[1],
+              c[2],
+              dados[c[0]] || ""
+            )
+          ).join("")}
 
-await atualizarContagens();
-}
+        </div>
 
-async function atualizarContagens(){
-for(const nome of ["membros","novos_convertidos","batismos","visitantes"]){
-const destino=el("count_"+nome);
-if(!destino)continue;
-const {count,error}=await db.from(nome).select("*",{count:"exact",head:true});
-destino.textContent=error?"Contagem indisponível":String(count||0)+" registros";
-}
+        <h3>Foto do membro</h3>
+
+        <input
+          type="file"
+          id="fotoMembroIMCA"
+          accept="image/jpeg,image/png"
+        >
+
+        <div id="previewFotoMembro"></div>
+
+        <h3>Ficha de cadastro original</h3>
+
+        <input
+          type="file"
+          id="fichaMembroIMCA"
+          accept=".pdf,.jpg,.jpeg,.png"
+        >
+
+        <h3>Documentos pessoais</h3>
+
+        <label>Certidão de casamento</label>
+        <input type="file" id="docCasamentoIMCA"
+          accept=".pdf,.jpg,.jpeg,.png">
+
+        <label>Certidão de batismo</label>
+        <input type="file" id="docBatismoIMCA"
+          accept=".pdf,.jpg,.jpeg,.png">
+
+        <label>Certificado de consagração</label>
+        <input type="file" id="docConsagracaoIMCA"
+          accept=".pdf,.jpg,.jpeg,.png">
+
+        <div class="acoes">
+
+          <button type="submit" class="primario">
+            Salvar membro
+          </button>
+
+          <button type="button" class="secundario"
+            onclick="listarMembrosIMCA()">
+            Cancelar
+          </button>
+
+        </div>
+
+        <p id="mensagemMembroIMCA" class="mensagem oculto"></p>
+
+      </form>
+
+    </div>
+  `;
+
+  document.getElementById("formMembroIMCA")
+    .addEventListener("submit", salvarMembroIMCA);
+
+  document.getElementById("fotoMembroIMCA")
+    .addEventListener("change", mostrarFotoMembroIMCA);
+
 }
 
-async function abrir(m){
-atual=m;
-editando=null;
-if(m.especial==="relatorios"){await abrirRelatorios();return}
-tela("modulo");
-el("titulo").textContent=m.nome;
-el("descricao").textContent="Cadastro, consulta, pesquisa e gerenciamento.";
-el("conteudo").innerHTML="";
-if(m.especial==="aniversarios"){await aniversarios();return}
-formulario();
-await carregar();
+async function mostrarFotoMembroIMCA(event) {
+
+  const arquivo = event.target.files[0];
+
+  if (!arquivo) return;
+
+  if (arquivo.size > 5 * 1024 * 1024) {
+    alert("A foto deve ter no máximo 5 MB.");
+    event.target.value = "";
+    return;
+  }
+
+  if (!["image/jpeg", "image/png"].includes(arquivo.type)) {
+    alert("Escolha uma foto JPG ou PNG.");
+    event.target.value = "";
+    return;
+  }
+
+  const url = URL.createObjectURL(arquivo);
+
+  document.getElementById("previewFotoMembro").innerHTML = `
+    <img src="${url}"
+      style="width:110px;height:140px;object-fit:cover;
+      border-radius:10px;margin:10px 0">
+  `;
+
 }
 
-function formulario(registro=null){
-const area=el("conteudo");
-area.innerHTML="";
-const form=document.createElement("form");
-form.onsubmit=salvar;
+async function salvarMembroIMCA(event) {
 
-if(atual.tipo){
-const info=document.createElement("p");
-info.className="muted";
-info.textContent="Tipo de documento: "+atual.tipo+". A emissão ficará disponível na Central de Certificados.";
-form.appendChild(info);
+  event.preventDefault();
+
+  const formulario = event.target;
+  const mensagem = document.getElementById("mensagemMembroIMCA");
+
+  mensagem.classList.remove("oculto");
+  mensagem.textContent = "Salvando cadastro...";
+
+  const dados = {};
+
+  for (const campo of camposMembro) {
+    const elemento = formulario.elements[campo[0]];
+    dados[campo[0]] = elemento ? elemento.value.trim() : "";
+  }
+
+  const foto = document.getElementById("fotoMembroIMCA").files[0];
+
+  const ficha = document.getElementById("fichaMembroIMCA").files[0];
+
+  const anexos = [
+    ["docCasamentoIMCA", "certidao_casamento"],
+    ["docBatismoIMCA", "certidao_batismo"],
+    ["docConsagracaoIMCA", "certificado_consagracao"],
+    ["fichaMembroIMCA", "ficha_original"]
+  ];
+
+  try {
+
+    let resultado;
+
+    if (membroSelecionado) {
+
+      resultado = await db
+        .from("membros")
+        .update(dados)
+        .eq("id", membroSelecionado)
+        .select()
+        .single();
+
+    } else {
+
+      resultado = await db
+        .from("membros")
+        .insert([dados])
+        .select()
+        .single();
+
+    }
+
+    if (resultado.error) throw resultado.error;
+
+    const id = resultado.data.id;
+
+    const arquivos = [];
+
+    if (foto) arquivos.push([foto, "foto"]);
+
+    for (const [campo, tipo] of anexos) {
+      const arquivo = document.getElementById(campo).files[0];
+      if (arquivo) arquivos.push([arquivo, tipo]);
+    }
+
+    for (const [arquivo, tipo] of arquivos) {
+
+      const nomeSeguro = arquivo.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+      const caminho = `${id}/${tipo}_${Date.now()}_${nomeSeguro}`;
+
+      const upload = await db.storage
+        .from("imca-documentos")
+        .upload(caminho, arquivo);
+
+      if (upload.error) throw upload.error;
+
+      const registro = await db
+        .from("documentos_membros")
+        .insert([{
+          membro_id: id,
+          tipo: tipo,
+          nome_arquivo: arquivo.name,
+          caminho_arquivo: caminho
+        }]);
+
+      if (registro.error) throw registro.error;
+
+    }
+
+    mensagem.textContent = "Cadastro salvo com sucesso!";
+
+    await atualizarContagens();
+
+    setTimeout(() => listarMembrosIMCA(), 900);
+
+  } catch (erro) {
+
+    mensagem.textContent = "Não foi possível concluir: " + erro.message;
+
+  }
+
 }
 
-atual.campos.forEach(c=>{
-const label=document.createElement("label");
-label.textContent=c[1];
-form.appendChild(label);
-let input;
+async function listarMembrosIMCA() {
 
-if(c[2]==="textarea"){
-input=document.createElement("textarea");
-}else if(c[2]==="select"){
-input=document.createElement("select");
-const vazio=document.createElement("option");
-vazio.value="";
-vazio.textContent="Selecione";
-input.appendChild(vazio);
-c[4].forEach(v=>{
-const op=document.createElement("option");
-op.value=v;
-op.textContent=v;
-input.appendChild(op);
-});
-}else{
-input=document.createElement("input");
-input.type=c[2];
+  const area = document.getElementById("conteudoModulo");
+
+  area.innerHTML = `
+    <div class="painel">
+      <p>Carregando membros...</p>
+    </div>
+  `;
+
+  const { data, error } = await db
+    .from("membros")
+    .select("*")
+    .order("nome", { ascending: true });
+
+  if (error) {
+
+    area.innerHTML = `
+      <div class="painel">
+        <p>Erro ao consultar membros: ${error.message}</p>
+      </div>
+    `;
+
+    return;
+
+  }
+
+  listaMembrosIMCA = data || [];
+
+  area.innerHTML = `
+    <div class="painel">
+
+      <div class="acoes">
+        <button class="primario" onclick="telaCadastroMembroIMCA()">
+          + Novo membro
+        </button>
+      </div>
+
+      <h3>Lista de membros</h3>
+
+      <input
+        id="pesquisaMembroIMCA"
+        placeholder="Pesquisar pelo nome..."
+        oninput="filtrarMembrosIMCA()"
+      >
+
+      <div class="tabela-area">
+        <table>
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>Telefone</th>
+              <th>Cargo</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="listaTabelaMembrosIMCA"></tbody>
+        </table>
+      </div>
+
+    </div>
+  `;
+
+  filtrarMembrosIMCA();
+
 }
 
-input.name=c[0];
-input.required=!!c[3];
+function filtrarMembrosIMCA() {
 
-if(registro){
-let valor=registro[c[0]];
-if(c[2]==="select"&&typeof valor==="boolean")valor=valor?"Sim":"Não";
-if(c[2]==="datetime-local"&&valor)valor=String(valor).slice(0,16);
-input.value=texto(valor);
-}
-form.appendChild(input);
-});
+  const busca = (
+    document.getElementById("pesquisaMembroIMCA")?.value || ""
+  ).toLowerCase();
 
-const salvarBtn=document.createElement("button");
-salvarBtn.type="submit";
-salvarBtn.className="primary";
-salvarBtn.textContent=editando?"Atualizar registro":"Salvar registro";
-form.appendChild(salvarBtn);
+  const filtrados = listaMembrosIMCA.filter(m =>
+    (m.nome || "").toLowerCase().includes(busca)
+  );
 
-if(editando){
-const cancel=document.createElement("button");
-cancel.type="button";
-cancel.className="secondary";
-cancel.textContent="Cancelar edição";
-cancel.onclick=()=>{editando=null;formulario()};
-form.appendChild(cancel);
-}
+  document.getElementById("listaTabelaMembrosIMCA").innerHTML =
+    filtrados.map(m => `
+      <tr>
+        <td>${escaparTextoIMCA(m.nome)}</td>
+        <td>${escaparTextoIMCA(m.telefone || "")}</td>
+        <td>${escaparTextoIMCA(m.cargo || "")}</td>
+        <td>
+          <button class="secundario"
+            onclick="editarMembroIMCA('${m.id}')">
+            Editar
+          </button>
+          <button class="secundario"
+            onclick="verDocumentosMembroIMCA('${m.id}')">
+            Documentos
+          </button>
+        </td>
+      </tr>
+    `).join("");
 
-area.appendChild(form);
-
-const busca=document.createElement("input");
-busca.id="busca";
-busca.placeholder="Pesquisar nesta lista...";
-busca.oninput=filtrar;
-area.appendChild(busca);
-
-const lista=document.createElement("div");
-lista.id="lista";
-area.appendChild(lista);
 }
 
-function converter(campo,valor){
-if(valor==="")return null;
-if(["veio_de_outra_igreja","teve_cargo","acompanhado","retornou","ativo","presente","cesta_basica"].includes(campo)){
-if(valor==="Sim"||valor==="sim"||valor==="true")return true;
-if(valor==="Não"||valor==="nao"||valor==="false")return false;
-}
-return valor;
-}
+function escaparTextoIMCA(valor) {
 
-async function salvar(event){
-event.preventDefault();
-const dados={};
-new FormData(event.target).forEach((v,k)=>dados[k]=v);
+  return String(valor ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
 
-atual.campos.forEach(c=>{
-if(dados[c[0]]!==undefined)dados[c[0]]=converter(c[0],dados[c[0]]);
-});
-
-if(atual.tipo){
-dados.tipo=atual.tipo;
-dados.data_emissao=new Date().toISOString().slice(0,10);
 }
 
-let result;
-if(editando){
-result=await db.from(atual.tabela).update(dados).eq("id",editando);
-}else{
-result=await db.from(atual.tabela).insert([dados]);
+function editarMembroIMCA(id) {
+
+  const membro = listaMembrosIMCA.find(m => String(m.id) === String(id));
+
+  if (!membro) return;
+
+  telaCadastroMembroIMCA(membro);
+
 }
 
-if(result.error){
-alert("Não foi possível salvar: "+result.error.message);
-return;
+async function verDocumentosMembroIMCA(id) {
+
+  const area = document.getElementById("conteudoModulo");
+
+  const { data, error } = await db
+    .from("documentos_membros")
+    .select("*")
+    .eq("membro_id", id);
+
+  if (error) {
+    area.innerHTML = `
+      <div class="painel">
+        <p>Erro ao consultar documentos: ${error.message}</p>
+        <button class="secundario" onclick="listarMembrosIMCA()">Voltar</button>
+      </div>
+    `;
+    return;
+  }
+
+  area.innerHTML = `
+    <div class="painel">
+      <h3>Documentos do membro</h3>
+
+      ${data.length ? data.map(doc => `
+        <div class="painel">
+          <strong>${escaparTextoIMCA(doc.tipo)}</strong>
+          <p>${escaparTextoIMCA(doc.nome_arquivo)}</p>
+          <button class="secundario"
+            onclick="abrirDocumentoMembroIMCA('${doc.caminho_arquivo}')">
+            Visualizar
+          </button>
+        </div>
+      `).join("") : "<p>Nenhum documento anexado.</p>"}
+
+      <button class="secundario" onclick="listarMembrosIMCA()">
+        Voltar à lista
+      </button>
+    </div>
+  `;
+
 }
 
-alert("Registro salvo com sucesso!");
-editando=null;
-formulario();
-await carregar();
-await atualizarContagens();
+async function abrirDocumentoMembroIMCA(caminho) {
+
+  const { data, error } = await db.storage
+    .from("imca-documentos")
+    .createSignedUrl(caminho, 60);
+
+  if (error) {
+    alert("Não foi possível abrir o documento: " + error.message);
+    return;
+  }
+
+  window.open(data.signedUrl, "_blank");
+
 }
 
-async function carregar(){
-if(!atual||!atual.tabela)return;
-const lista=el("lista");
-if(!lista)return;
-lista.textContent="Carregando registros...";
+/* LIGAÇÃO COM A NAVEGAÇÃO DA PARTE 2 */
 
-const {data,error}=await db.from(atual.tabela).select("*").limit(300);
-if(error){lista.textContent="Erro ao carregar: "+error.message;return}
+function carregarModuloIMCA(chave) {
 
-registros=data||[];
-renderizar(registros);
+  if (chave === "membros") {
+    listarMembrosIMCA();
+    return;
+  }
+
+  document.getElementById("conteudoModulo").innerHTML = `
+    <div class="painel">
+      <p>O módulo ${escaparTextoIMCA(modulosIMCA[chave].titulo)}
+      será ativado nas próximas partes.</p>
+    </div>
+  `;
+
 }
 
-function renderizar(items){
-const lista=el("lista");
-if(!lista)return;
-lista.innerHTML="";
+window.carregarModuloIMCA = carregarModuloIMCA;
+window.telaCadastroMembroIMCA = telaCadastroMembroIMCA;
+window.listarMembrosIMCA = listarMembrosIMCA;
+window.editarMembroIMCA = editarMembroIMCA;
+window.filtrarMembrosIMCA = filtrarMembrosIMCA;
+window.verDocumentosMembroIMCA = verDocumentosMembroIMCA;
+window.abrirDocumentoMembroIMCA = abrirDocumentoMembroIMCA;
 
-if(!items.length){
-lista.textContent="Nenhum registro cadastrado.";
-return;
-}
+</script>
 
-items.forEach(r=>{
-const card=document.createElement("div");
-card.className="record";
-const titulo=document.createElement("strong");
-titulo.textContent=r.nome||r.nome_familia||r.titulo||r.tipo||"Registro";
-card.appendChild(titulo);
+<script>
+/* ==========================================
+   IMCA — PARTE 4
+   MÓDULOS DE GESTÃO DA IGREJA
+========================================== */
 
-Object.keys(r).forEach(k=>{
-if(["id","nome","nome_familia","titulo","criado_em"].includes(k))return;
-const p=document.createElement("div");
-p.className="muted";
-p.textContent=k.replace(/_/g," ")+": "+texto(r[k]);
-card.appendChild(p);
-});
-
-const actions=document.createElement("div");
-actions.className="actions";
-
-const editar=document.createElement("button");
-editar.className="secondary";
-editar.textContent="Editar";
-editar.onclick=()=>{
-editando=r.id;
-formulario(r);
+const tabelasIMCA = {
+  convertidos: "novos_convertidos",
+  batismos: "batismos",
+  visitantes: "visitantes",
+  criancas: "criancas",
+  apresentacoes: "apresentacoes_bebes",
+  movimentacao: "movimentacao_membros",
+  frequencia: "frequencia",
+  ministerios: "ministerios",
+  agenda: "agenda",
+  visitas: "visitas_pastorais",
+  familias: "acompanhamento_familiar",
+  oracao: "pedidos_oracao",
+  devocionais: "devocionais",
+  comunicados: "comunicados"
 };
 
-const excluir=document.createElement("button");
-excluir.className="danger";
-excluir.textContent="Excluir";
-excluir.onclick=async()=>{
-if(!confirm("Confirma a exclusão deste registro?"))return;
-const {error}=await db.from(atual.tabela).delete().eq("id",r.id);
-if(error){alert("Erro ao excluir: "+error.message);return}
-await carregar();
-await atualizarContagens();
+const camposModulosIMCA = {
+  convertidos: [
+    ["nome", "Nome completo", "text", true],
+    ["telefone", "Telefone", "tel"],
+    ["data_decisao", "Data da decisão", "date"],
+    ["responsavel", "Responsável pelo acompanhamento", "text"],
+    ["observacoes", "Observações", "textarea"]
+  ],
+  batismos: [
+    ["nome", "Nome do candidato", "text", true],
+    ["data_batismo", "Data do batismo", "date"],
+    ["pastor", "Pastor responsável", "text"],
+    ["observacoes", "Observações", "textarea"]
+  ],
+  visitantes: [
+    ["nome", "Nome completo", "text", true],
+    ["telefone", "Telefone", "tel"],
+    ["data_visita", "Data da visita", "date"],
+    ["retornou", "Retornou?", "select"],
+    ["observacoes", "Observações", "textarea"]
+  ],
+  criancas: [
+    ["nome", "Nome da criança", "text", true],
+    ["data_nascimento", "Data de nascimento", "date"],
+    ["responsavel", "Nome do responsável", "text"],
+    ["telefone_responsavel", "Telefone do responsável", "tel"],
+    ["observacoes", "Observações", "textarea"]
+  ],
+  apresentacoes: [
+    ["nome", "Nome do bebê", "text", true],
+    ["data_nascimento", "Data de nascimento", "date"],
+    ["responsaveis", "Pais ou responsáveis", "text"],
+    ["data_apresentacao", "Data da apresentação", "date"],
+    ["observacoes", "Observações", "textarea"]
+  ],
+  movimentacao: [
+    ["nome", "Nome do membro", "text", true],
+    ["tipo", "Tipo de movimentação", "select"],
+    ["data_movimentacao", "Data", "date"],
+    ["destino", "Igreja ou destino", "text"],
+    ["observacoes", "Observações", "textarea"]
+  ],
+  frequencia: [
+    ["nome", "Nome do membro", "text", true],
+    ["data_culto", "Data do culto", "date"],
+    ["tipo_culto", "Tipo de culto", "text"],
+    ["presenca", "Presença", "select"]
+  ],
+  ministerios: [
+    ["nome", "Nome do ministério", "text", true],
+    ["lider", "Líder", "text"],
+    ["descricao", "Descrição", "textarea"]
+  ],
+  agenda: [
+    ["titulo", "Evento", "text", true],
+    ["data_evento", "Data", "date"],
+    ["horario", "Horário", "time"],
+    ["local", "Local", "text"],
+    ["descricao", "Descrição", "textarea"]
+  ],
+  visitas: [
+    ["nome", "Nome da pessoa ou família", "text", true],
+    ["data_visita", "Data da visita", "date"],
+    ["responsavel", "Responsável pela visita", "text"],
+    ["situacao", "Situação", "text"],
+    ["observacoes", "Observações", "textarea"]
+  ],
+  familias: [
+    ["familia", "Nome da família", "text", true],
+    ["responsavel", "Responsável pelo acompanhamento", "text"],
+    ["recebe_cesta", "Recebe cesta básica?", "select"],
+    ["data_acompanhamento", "Data do acompanhamento", "date"],
+    ["observacoes", "Observações", "textarea"]
+  ],
+  oracao: [
+    ["nome", "Nome (opcional)", "text"],
+    ["pedido", "Pedido de oração", "textarea", true],
+    ["data_pedido", "Data", "date"],
+    ["situacao", "Situação", "text"]
+  ],
+  devocionais: [
+    ["titulo", "Título", "text", true],
+    ["versiculo", "Versículo", "text"],
+    ["conteudo", "Mensagem", "textarea"]
+  ],
+  comunicados: [
+    ["titulo", "Título", "text", true],
+    ["data_publicacao", "Data", "date"],
+    ["conteudo", "Comunicado", "textarea"]
+  ]
 };
 
-actions.append(editar,excluir);
+let registrosModuloIMCA = [];
 
-if(atual.tabela==="documentos_emitidos"){
-const imprimir=document.createElement("button");
-imprimir.className="gold";
-imprimir.textContent="Visualizar documento";
-imprimir.onclick=()=>imprimirDocumento(r);
-actions.appendChild(imprimir);
+function campoGenericoIMCA(campo, valor = "") {
+
+  const [nome, rotulo, tipo, obrigatorio] = campo;
+
+  if (tipo === "textarea") {
+    return `
+      <div class="campo">
+        <label>${rotulo}</label>
+        <textarea name="${nome}" ${obrigatorio ? "required" : ""}>${escaparTextoIMCA(valor)}</textarea>
+      </div>
+    `;
+  }
+
+  if (tipo === "select") {
+
+    let opcoes = [];
+
+    if (nome === "retornou") {
+      opcoes = ["Sim", "Não"];
+    } else if (nome === "presenca") {
+      opcoes = ["Presente", "Ausente", "Justificado"];
+    } else if (nome === "recebe_cesta") {
+      opcoes = ["Sim", "Não"];
+    } else if (nome === "tipo") {
+      opcoes = ["Transferência", "Desligamento", "Mudança de congregação", "Outro"];
+    }
+
+    return `
+      <div class="campo">
+        <label>${rotulo}</label>
+        <select name="${nome}" ${obrigatorio ? "required" : ""}>
+          <option value="">Selecione</option>
+          ${opcoes.map(op => `
+            <option value="${op}" ${valor === op ? "selected" : ""}>${op}</option>
+          `).join("")}
+        </select>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="campo">
+      <label>${rotulo}</label>
+      <input name="${nome}" type="${tipo}"
+        value="${escaparTextoIMCA(valor)}"
+        ${obrigatorio ? "required" : ""}>
+    </div>
+  `;
 }
 
-card.appendChild(actions);
-lista.appendChild(card);
-});
+async function carregarListaModuloIMCA(chave) {
+
+  const tabela = tabelasIMCA[chave];
+  const area = document.getElementById("conteudoModulo");
+
+  if (!tabela) {
+    area.innerHTML = "<div class='painel'>Módulo em preparação.</div>";
+    return;
+  }
+
+  area.innerHTML = `
+    <div class="painel">
+      <p>Carregando informações...</p>
+    </div>
+  `;
+
+  const { data, error } = await db
+    .from(tabela)
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    area.innerHTML = `
+      <div class="painel">
+        <p>Não foi possível carregar este módulo.</p>
+        <p>${escaparTextoIMCA(error.message)}</p>
+        <button class="secundario" onclick="voltar()">Voltar</button>
+      </div>
+    `;
+    return;
+  }
+
+  registrosModuloIMCA = data || [];
+
+  mostrarListaModuloIMCA(chave);
+
 }
 
-function filtrar(){
-const termo=el("busca").value.toLowerCase();
-renderizar(registros.filter(r=>JSON.stringify(r).toLowerCase().includes(termo)));
+function mostrarListaModuloIMCA(chave) {
+
+  const campos = camposModulosIMCA[chave];
+  const area = document.getElementById("conteudoModulo");
+
+  area.innerHTML = `
+    <div class="painel">
+
+      <button class="primario" onclick="novoRegistroIMCA('${chave}')">
+        + Novo registro
+      </button>
+
+      <h3>${modulosIMCA[chave].titulo}</h3>
+
+      <input
+        id="buscaRegistroIMCA"
+        placeholder="Pesquisar..."
+        oninput="filtrarRegistrosIMCA('${chave}')">
+
+      <div class="tabela-area">
+        <table>
+          <thead>
+            <tr>
+              ${campos.slice(0, 3).map(c => `<th>${c[1]}</th>`).join("")}
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaRegistrosIMCA"></tbody>
+        </table>
+      </div>
+
+    </div>
+  `;
+
+  filtrarRegistrosIMCA(chave);
+
 }
 
-async function aniversarios(){
-el("conteudo").innerHTML="<p class='muted'>Aniversariantes do mês atual.</p><div id='lista'></div>";
-const lista=el("lista");
-const {data,error}=await db.from("membros").select("id,nome,data_nascimento,telefone");
-if(error){lista.textContent="Erro: "+error.message;return}
+function filtrarRegistrosIMCA(chave) {
 
-const mes=new Date().getMonth()+1;
-const itens=(data||[]).filter(r=>r.data_nascimento&&Number(r.data_nascimento.slice(5,7))===mes);
+  const busca = (
+    document.getElementById("buscaRegistroIMCA")?.value || ""
+  ).toLowerCase();
 
-if(!itens.length){
-lista.textContent="Nenhum aniversário cadastrado neste mês.";
-return;
+  const campos = camposModulosIMCA[chave];
+
+  const filtrados = registrosModuloIMCA.filter(registro =>
+    campos.some(c =>
+      String(registro[c[0]] || "").toLowerCase().includes(busca)
+    )
+  );
+
+  document.getElementById("tabelaRegistrosIMCA").innerHTML =
+    filtrados.map(registro => `
+      <tr>
+        ${campos.slice(0, 3).map(c =>
+          `<td>${escaparTextoIMCA(registro[c[0]] || "")}</td>`
+        ).join("")}
+        <td>
+          <button class="secundario"
+            onclick="editarRegistroIMCA('${chave}','${registro.id}')">
+            Editar
+          </button>
+        </td>
+      </tr>
+    `).join("");
+
 }
 
-itens.sort((a,b)=>a.data_nascimento.slice(8,10).localeCompare(b.data_nascimento.slice(8,10)));
+function novoRegistroIMCA(chave, registro = null) {
 
-itens.forEach(r=>{
-const p=document.createElement("div");
-p.className="record";
-p.textContent=r.nome+" — "+r.data_nascimento.slice(8,10)+"/"+r.data_nascimento.slice(5,7);
-lista.appendChild(p);
-});
+  const campos = camposModulosIMCA[chave];
+
+  document.getElementById("conteudoModulo").innerHTML = `
+    <div class="painel">
+
+      <h3>${registro ? "Editar registro" : "Novo registro"}</h3>
+
+      <form id="formRegistroIMCA">
+
+        <div class="grade-formulario">
+          ${campos.map(c =>
+            campoGenericoIMCA(c, registro?.[c[0]] || "")
+          ).join("")}
+        </div>
+
+        <div class="acoes">
+          <button class="primario" type="submit">Salvar</button>
+          <button class="secundario" type="button"
+            onclick="carregarListaModuloIMCA('${chave}')">
+            Cancelar
+          </button>
+        </div>
+
+        <p id="mensagemRegistroIMCA" class="mensagem oculto"></p>
+
+      </form>
+
+    </div>
+  `;
+
+  document.getElementById("formRegistroIMCA")
+    .addEventListener("submit", async event => {
+
+      event.preventDefault();
+
+      const dados = {};
+
+      for (const campo of campos) {
+        dados[campo[0]] = event.target.elements[campo[0]].value;
+      }
+
+      const tabela = tabelasIMCA[chave];
+
+      let resultado;
+
+      if (registro) {
+        resultado = await db
+          .from(tabela)
+          .update(dados)
+          .eq("id", registro.id);
+      } else {
+        resultado = await db
+          .from(tabela)
+          .insert([dados]);
+      }
+
+      if (resultado.error) {
+        document.getElementById("mensagemRegistroIMCA").textContent =
+          resultado.error.message;
+        document.getElementById("mensagemRegistroIMCA").classList.remove("oculto");
+        return;
+      }
+
+      await carregarListaModuloIMCA(chave);
+
+    });
+
 }
 
-async function abrirRelatorios(){
-tela("relatorios");
-const resumo=el("resumo");
-resumo.innerHTML="";
+function editarRegistroIMCA(chave, id) {
 
-const tabelas=["membros","novos_convertidos","batismos","visitantes","cultos","frequencia","agenda","ministerios"];
+  const registro = registrosModuloIMCA.find(
+    r => String(r.id) === String(id)
+  );
 
-for(const t of tabelas){
-const {count,error}=await db.from(t).select("*",{count:"exact",head:true});
-const box=document.createElement("div");
-box.className="stat";
-const nome=document.createElement("span");
-nome.textContent=t.replace(/_/g," ");
-const numero=document.createElement("b");
-numero.textContent=error?"—":String(count||0);
-box.append(nome,numero);
-resumo.appendChild(box);
-}
-}
-async function abrirCentral(){
-tela("centralCertificados");
-documentosSelecionados.clear();
-await carregarCentral();
+  if (registro) novoRegistroIMCA(chave, registro);
+
 }
 
-async function carregarCentral(){
-const lista=el("listaCertificados");
-const mensagem=el("msgCertificados");
-lista.innerHTML="Carregando documentos...";
-mensagem.textContent="";
-documentosSelecionados.clear();
-atualizarSelecionados();
+/* DOCUMENTOS OFICIAIS */
 
-let consulta=db.from("documentos_emitidos")
-.select("*")
-.order("data_emissao",{ascending:false});
+function abrirModuloDocumentosIMCA(tipo) {
 
-const filtro=el("filtroDocumento").value;
-if(filtro)consulta=consulta.eq("tipo",filtro);
+  const area = document.getElementById("conteudoModulo");
 
-const {data,error}=await consulta.limit(500);
+  area.innerHTML = `
+    <div class="painel">
 
-if(error){
-lista.textContent="Erro ao consultar documentos: "+error.message;
-return;
+      <h3>${tipo === "carteirinhas" ? "Carteirinhas digitais" : "Certificados oficiais"}</h3>
+
+      <p>
+        Os documentos serão gerados usando os modelos originais
+        aprovados pela igreja.
+      </p>
+
+      <div class="mensagem">
+        O modelo original precisa estar cadastrado antes da emissão.
+        Não será criado um desenho substituto.
+      </div>
+
+      <label>Selecionar membro</label>
+      <select id="membroDocumentoIMCA">
+        <option value="">Selecione um membro</option>
+        ${listaMembrosIMCA.map(m => `
+          <option value="${m.id}">
+            ${escaparTextoIMCA(m.nome)}
+          </option>
+        `).join("")}
+      </select>
+
+      <label>Data de apresentação (quando aplicável)</label>
+      <input type="date" id="dataApresentacaoDocumentoIMCA">
+
+      <button class="primario"
+        onclick="prepararDocumentoIMCA('${tipo}')">
+        Preparar documento
+      </button>
+
+      <p id="statusDocumentoIMCA" class="mensagem"></p>
+
+    </div>
+  `;
+
 }
 
-documentosCentral=data||[];
-lista.innerHTML="";
+function prepararDocumentoIMCA(tipo) {
 
-if(!documentosCentral.length){
-lista.textContent="Nenhum documento emitido foi encontrado.";
-return;
+  const id = document.getElementById("membroDocumentoIMCA").value;
+
+  const status = document.getElementById("statusDocumentoIMCA");
+
+  if (!id) {
+    status.textContent = "Selecione um membro.";
+    return;
+  }
+
+  status.textContent =
+    "O modelo original ainda precisa ser incorporado e configurado para gerar este documento.";
+
 }
 
-documentosCentral.forEach(doc=>{
-const linha=document.createElement("label");
-linha.className="checkrow";
+/* SUBSTITUIÇÃO DA FUNÇÃO DE NAVEGAÇÃO DE MÓDULOS */
 
-const check=document.createElement("input");
-check.type="checkbox";
-check.value=doc.id;
+function carregarModuloIMCA(chave) {
 
-check.onchange=()=>{
-if(check.checked)documentosSelecionados.add(doc.id);
-else documentosSelecionados.delete(doc.id);
-atualizarSelecionados();
+  if (chave === "membros") {
+    listarMembrosIMCA();
+    return;
+  }
+
+  if (chave === "carteirinhas" || chave === "certificados") {
+
+    carregarListaModuloIMCA("membros").then(() => {
+      abrirModuloDocumentosIMCA(chave);
+    });
+
+    return;
+  }
+
+  if (tabelasIMCA[chave]) {
+    carregarListaModuloIMCA(chave);
+    return;
+  }
+
+  document.getElementById("conteudoModulo").innerHTML = `
+    <div class="painel">
+      <p>Funcionalidade será ativada na próxima etapa.</p>
+    </div>
+  `;
+
+}
+
+window.carregarModuloIMCA = carregarModuloIMCA;
+window.carregarListaModuloIMCA = carregarListaModuloIMCA;
+window.novoRegistroIMCA = novoRegistroIMCA;
+window.editarRegistroIMCA = editarRegistroIMCA;
+window.filtrarRegistrosIMCA = filtrarRegistrosIMCA;
+window.prepararDocumentoIMCA = prepararDocumentoIMCA;
+
+</script>
+
+<script>
+/* ==========================================
+   IMCA — PARTE 5
+   ADMINISTRAÇÃO E FINALIZAÇÃO
+========================================== */
+
+const permissoesIMCA = {
+  secretaria: [
+    "membros", "convertidos", "batismos", "visitantes",
+    "criancas", "apresentacoes", "carteirinhas",
+    "certificados", "frequencia", "agenda", "aniversarios"
+  ],
+  administrativo: [
+    "membros", "convertidos", "batismos", "visitantes",
+    "criancas", "apresentacoes", "movimentacao",
+    "carteirinhas", "certificados", "frequencia",
+    "ministerios", "agenda", "aniversarios", "visitas",
+    "familias", "oracao", "devocionais", "comunicados",
+    "relatorios", "pendencias", "historico", "backup"
+  ],
+  pastor: [
+    "membros", "convertidos", "batismos", "visitantes",
+    "criancas", "apresentacoes", "movimentacao",
+    "carteirinhas", "certificados", "frequencia",
+    "ministerios", "agenda", "aniversarios", "visitas",
+    "familias", "oracao", "devocionais", "comunicados",
+    "relatorios", "pendencias", "historico", "backup"
+  ]
 };
 
-const nome=document.createElement("span");
-nome.textContent=(doc.tipo==="carteirinha"?"Carteirinha":"Certificado")+
-" — "+(doc.observacoes||"Documento")+
-" — "+(doc.data_emissao||"Sem data");
+function podeAcessarIMCA(chave) {
 
-linha.append(check,nome);
-lista.appendChild(linha);
-});
+  if (!usuarioAtual) return false;
+
+  if (chave === "areaMembro") return true;
+
+  const perfil = String(perfilAtual || "").toLowerCase();
+
+  return (permissoesIMCA[perfil] || []).includes(chave);
+
 }
 
-function selecionarTodos(marcar){
-documentosSelecionados.clear();
+/* BLOQUEIO DE MÓDULOS SEM PERMISSÃO */
 
-if(marcar){
-documentosCentral.forEach(d=>documentosSelecionados.add(d.id));
+const abrirModuloOriginalIMCA = abrirModulo;
+
+function abrirModulo(chave) {
+
+  if (!podeAcessarIMCA(chave)) {
+    alert("Seu perfil não possui permissão para acessar este módulo.");
+    return;
+  }
+
+  abrirModuloOriginalIMCA(chave);
+
 }
 
-carregarListaMarcada();
-atualizarSelecionados();
+window.abrirModulo = abrirModulo;
+
+/* ÁREA DO MEMBRO */
+
+async function abrirAreaMembroIMCA() {
+
+  const area = document.getElementById("conteudoModulo");
+
+  area.innerHTML = `
+    <div class="painel">
+      <h3>Área do membro</h3>
+      <p>Carregando seus dados...</p>
+    </div>
+  `;
+
+  const { data, error } = await db
+    .from("membros")
+    .select("*")
+    .eq("usuario_id", usuarioAtual.id)
+    .maybeSingle();
+
+  if (error || !data) {
+
+    area.innerHTML = `
+      <div class="painel">
+        <h3>Área do membro</h3>
+        <p>Não encontramos um cadastro vinculado a este acesso.</p>
+        <p>Solicite à Secretaria a vinculação do seu cadastro.</p>
+      </div>
+    `;
+
+    return;
+
+  }
+
+  area.innerHTML = `
+    <div class="painel">
+      <h3>Meus dados</h3>
+
+      <label>Nome</label>
+      <input value="${escaparTextoIMCA(data.nome || "")}" disabled>
+
+      <label>Telefone</label>
+      <input id="telefoneAreaMembro"
+        value="${escaparTextoIMCA(data.telefone || "")}">
+
+      <label>E-mail</label>
+      <input id="emailAreaMembro"
+        type="email"
+        value="${escaparTextoIMCA(data.email || "")}">
+
+      <button class="primario" onclick="salvarContatosMembroIMCA()">
+        Atualizar meus contatos
+      </button>
+
+      <p id="statusAreaMembro" class="mensagem"></p>
+    </div>
+
+    <div class="painel">
+      <h3>Carteirinha e documentos</h3>
+      <p>Consulte os documentos disponibilizados pela Secretaria.</p>
+    </div>
+
+    <div class="painel">
+      <h3>Agenda e comunicados</h3>
+      <p>Consulte os avisos e atividades da igreja.</p>
+    </div>
+  `;
+
 }
 
-function carregarListaMarcada(){
-document.querySelectorAll("#listaCertificados input[type=checkbox]").forEach(check=>{
-check.checked=documentosSelecionados.has(check.value);
-});
+async function salvarContatosMembroIMCA() {
+
+  const telefone = document.getElementById("telefoneAreaMembro").value;
+  const email = document.getElementById("emailAreaMembro").value;
+
+  const { error } = await db
+    .from("membros")
+    .update({ telefone, email })
+    .eq("usuario_id", usuarioAtual.id);
+
+  document.getElementById("statusAreaMembro").textContent =
+    error ? "Não foi possível atualizar os contatos: " + error.message
+          : "Contatos atualizados.";
+
 }
 
-function atualizarSelecionados(){
-const total=documentosSelecionados.size;
+/* ANIVERSÁRIOS */
 
-el("totalSelecionados").textContent=total===0
-?"Nenhum documento selecionado."
-:total+" documento(s) selecionado(s).";
+async function mostrarAniversariosIMCA() {
+
+  const area = document.getElementById("conteudoModulo");
+
+  const { data, error } = await db
+    .from("membros")
+    .select("nome,data_nascimento")
+    .not("data_nascimento", "is", null);
+
+  if (error) {
+    area.innerHTML = `<div class="painel">Erro: ${escaparTextoIMCA(error.message)}</div>`;
+    return;
+  }
+
+  const hoje = new Date();
+  const mesAtual = hoje.getMonth() + 1;
+
+  const aniversariantes = (data || [])
+    .filter(m => {
+      const nascimento = new Date(m.data_nascimento + "T12:00:00");
+      return nascimento.getMonth() + 1 === mesAtual;
+    })
+    .sort((a, b) => {
+      return new Date(a.data_nascimento).getDate() -
+             new Date(b.data_nascimento).getDate();
+    });
+
+  area.innerHTML = `
+    <div class="painel">
+      <h3>Aniversariantes do mês</h3>
+
+      ${aniversariantes.length
+        ? aniversariantes.map(m => `
+          <p>🎂 ${escaparTextoIMCA(m.nome)}
+          — ${new Date(m.data_nascimento + "T12:00:00").getDate()}</p>
+        `).join("")
+        : "<p>Nenhum aniversariante encontrado neste mês.</p>"
+      }
+    </div>
+  `;
+
 }
 
-async function buscarNomeMembro(id){
-if(!id)return "";
+/* RELATÓRIOS */
 
-const {data,error}=await db.from("membros")
-.select("nome")
-.eq("id",id)
-.maybeSingle();
+async function mostrarRelatoriosIMCA() {
 
-if(error||!data)return "";
-return data.nome||"";
+  const area = document.getElementById("conteudoModulo");
+
+  area.innerHTML = `
+    <div class="painel">
+      <h3>Relatórios da igreja</h3>
+      <p>Resumo dos cadastros registrados.</p>
+      <button class="primario" onclick="gerarRelatorioIMCA()">
+        Gerar relatório
+      </button>
+      <div id="resultadoRelatorioIMCA"></div>
+    </div>
+  `;
+
 }
 
-function textoPdf(doc,nome){
-if(doc.tipo==="carteirinha"){
-return {
-titulo:"CARTEIRINHA DE MEMBRO",
-frase:"Declaramos que a pessoa identificada neste documento faz parte da Igreja Missionária Casa de Adoração."
-};
+async function gerarRelatorioIMCA() {
+
+  const tabelas = [
+    ["Membros", "membros"],
+    ["Novos convertidos", "novos_convertidos"],
+    ["Batismos", "batismos"],
+    ["Visitantes", "visitantes"]
+  ];
+
+  let html = "<div class='painel'><h3>Resumo cadastral</h3>";
+
+  for (const [nome, tabela] of tabelas) {
+
+    const { count, error } = await db
+      .from(tabela)
+      .select("*", { count: "exact", head: true });
+
+    html += `
+      <p><strong>${nome}:</strong>
+      ${error ? "Não disponível" : count}</p>
+    `;
+
+  }
+
+  html += "</div>";
+
+  document.getElementById("resultadoRelatorioIMCA").innerHTML = html;
+
 }
 
-return {
-titulo:"CERTIFICADO",
-frase:"A Igreja Missionária Casa de Adoração certifica e registra este documento em reconhecimento à participação e caminhada cristã da pessoa identificada."
-};
+/* BACKUP CSV */
+
+function baixarArquivoIMCA(nome, conteudo, tipo) {
+
+  const arquivo = new Blob([conteudo], { type: tipo });
+
+  const url = URL.createObjectURL(arquivo);
+
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = nome;
+  link.click();
+
+  URL.revokeObjectURL(url);
+
 }
 
-async function montarPaginaPdf(pdf,doc,nome,numero){
-const largura=210;
-const altura=297;
-const info=textoPdf(doc,nome);
+async function gerarBackupIMCA() {
 
-pdf.setFillColor(248,249,251);
-pdf.rect(0,0,largura,altura,"F");
+  const tabelas = [
+    "membros",
+    "novos_convertidos",
+    "batismos",
+    "visitantes",
+    "criancas",
+    "apresentacoes_bebes",
+    "movimentacao_membros",
+    "frequencia",
+    "ministerios",
+    "agenda",
+    "visitas_pastorais",
+    "acompanhamento_familiar",
+    "pedidos_oracao",
+    "devocionais",
+    "comunicados"
+  ];
 
-pdf.setDrawColor(20,43,74);
-pdf.setLineWidth(2);
-pdf.rect(12,12,186,273);
+  const backup = {
+    data: new Date().toISOString(),
+    dados: {}
+  };
 
-pdf.setDrawColor(205,169,77);
-pdf.setLineWidth(1);
-pdf.rect(17,17,176,263);
+  for (const tabela of tabelas) {
 
-pdf.setTextColor(20,43,74);
-pdf.setFont("helvetica","bold");
-pdf.setFontSize(17);
-pdf.text("IGREJA MISSIONÁRIA",105,42,{align:"center"});
-pdf.text("CASA DE ADORAÇÃO",105,51,{align:"center"});
+    const { data, error } = await db
+      .from(tabela)
+      .select("*");
 
-pdf.setTextColor(170,130,35);
-pdf.setFontSize(23);
-pdf.text(info.titulo,105,83,{align:"center"});
+    if (error) {
+      alert("Erro no backup da tabela " + tabela + ": " + error.message);
+      return;
+    }
 
-pdf.setTextColor(45,55,70);
-pdf.setFont("helvetica","normal");
-pdf.setFontSize(13);
-pdf.text("Certificamos que",105,111,{align:"center"});
+    backup.dados[tabela] = data || [];
 
-pdf.setFont("helvetica","bold");
-pdf.setFontSize(21);
-const nomeTexto=nome||"Nome não informado";
-pdf.text(nomeTexto,105,132,{align:"center",maxWidth:160});
+  }
 
-pdf.setFont("helvetica","normal");
-pdf.setFontSize(12);
-const linhas=pdf.splitTextToSize(info.frase,150);
-pdf.text(linhas,105,155,{align:"center"});
+  baixarArquivoIMCA(
+    "backup_imca_" + new Date().toISOString().slice(0,10) + ".json",
+    JSON.stringify(backup, null, 2),
+    "application/json"
+  );
 
-if(doc.observacoes){
-pdf.setFontSize(11);
-const obs=pdf.splitTextToSize("Observações: "+doc.observacoes,145);
-pdf.text(obs,105,190,{align:"center"});
 }
 
-pdf.setFontSize(11);
-pdf.text("Data de emissão: "+(doc.data_emissao||new Date().toLocaleDateString("pt-BR")),105,224,{align:"center"});
+/* PENDÊNCIAS */
 
-pdf.setDrawColor(70,70,70);
-pdf.line(60,250,150,250);
-pdf.setFont("helvetica","bold");
-pdf.text("Pastor Felipe",105,258,{align:"center"});
-pdf.setFont("helvetica","normal");
-pdf.setFontSize(9);
-pdf.text("Pastor responsável",105,265,{align:"center"});
+function mostrarPendenciasIMCA() {
+
+  document.getElementById("conteudoModulo").innerHTML = `
+    <div class="painel">
+      <h3>Central de pendências</h3>
+      <p>Área para acompanhar tarefas administrativas e pastorais.</p>
+      <div class="mensagem">
+        O controle compartilhado de pendências será ativado após
+        a configuração da tabela de tarefas no Supabase.
+      </div>
+    </div>
+  `;
+
 }
 
-async function exportarSelecionados(){
-const ids=Array.from(documentosSelecionados);
-const mensagem=el("msgCertificados");
+/* HISTÓRICO */
 
-if(ids.length===0){
-mensagem.textContent="Selecione pelo menos um documento.";
-return;
+async function mostrarHistoricoIMCA() {
+
+  const area = document.getElementById("conteudoModulo");
+
+  const { data, error } = await db
+    .from("historico_alteracoes")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    area.innerHTML = `
+      <div class="painel">
+        <h3>Histórico de alterações</h3>
+        <p>A tabela de histórico ainda precisa ser configurada.</p>
+      </div>
+    `;
+    return;
+  }
+
+  area.innerHTML = `
+    <div class="painel">
+      <h3>Histórico de alterações</h3>
+      ${(data || []).map(item => `
+        <div class="mensagem">
+          ${escaparTextoIMCA(item.descricao || item.acao || "Alteração")}
+          <small>${escaparTextoIMCA(item.created_at || "")}</small>
+        </div>
+      `).join("") || "<p>Nenhuma alteração registrada.</p>"}
+    </div>
+  `;
+
 }
 
-if(!window.jspdf||!window.jspdf.jsPDF){
-mensagem.textContent="A biblioteca de PDF não carregou. Verifique a internet e tente novamente.";
-return;
+/* DESPACHANTE FINAL DOS MÓDULOS */
+
+function carregarModuloIMCA(chave) {
+
+  if (chave === "membros") {
+    listarMembrosIMCA();
+    return;
+  }
+
+  if (chave === "aniversarios") {
+    mostrarAniversariosIMCA();
+    return;
+  }
+
+  if (chave === "relatorios") {
+    mostrarRelatoriosIMCA();
+    return;
+  }
+
+  if (chave === "backup") {
+    document.getElementById("conteudoModulo").innerHTML = `
+      <div class="painel">
+        <h3>Backup de dados</h3>
+        <p>Baixe uma cópia dos registros cadastrados.</p>
+        <button class="primario" onclick="gerarBackupIMCA()">
+          Baixar backup
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  if (chave === "pendencias") {
+    mostrarPendenciasIMCA();
+    return;
+  }
+
+  if (chave === "historico") {
+    mostrarHistoricoIMCA();
+    return;
+  }
+
+  if (chave === "areaMembro") {
+    abrirAreaMembroIMCA();
+    return;
+  }
+
+  if (chave === "carteirinhas" || chave === "certificados") {
+    abrirModuloDocumentosIMCA(chave);
+    return;
+  }
+
+  if (tabelasIMCA[chave]) {
+    carregarListaModuloIMCA(chave);
+    return;
+  }
+
 }
 
-mensagem.textContent="Preparando o PDF...";
+window.carregarModuloIMCA = carregarModuloIMCA;
+window.gerarBackupIMCA = gerarBackupIMCA;
+window.gerarRelatorioIMCA = gerarRelatorioIMCA;
+window.mostrarAniversariosIMCA = mostrarAniversariosIMCA;
+window.abrirAreaMembroIMCA = abrirAreaMembroIMCA;
+window.salvarContatosMembroIMCA = salvarContatosMembroIMCA;
 
-const docs=documentosCentral.filter(d=>ids.includes(d.id));
-const pdf=new window.jspdf.jsPDF({
-orientation:"portrait",
-unit:"mm",
-format:"a4"
-});
+/* FIM DAS FUNCIONALIDADES JAVASCRIPT */
 
-for(let i=0;i<docs.length;i++){
-if(i>0)pdf.addPage();
-
-const doc=docs[i];
-const nome=await buscarNomeMembro(doc.membro_id);
-await montarPaginaPdf(pdf,doc,nome,i+1);
-}
-
-pdf.save("IMCA_documentos_selecionados.pdf");
-
-mensagem.textContent=docs.length+
-" documento(s) reunido(s) em um único PDF.";
-}
-
-async function imprimirDocumento(doc){
-if(!window.jspdf||!window.jspdf.jsPDF){
-alert("A biblioteca de PDF não carregou. Verifique a internet.");
-return;
-}
-
-const pdf=new window.jspdf.jsPDF({
-orientation:"portrait",
-unit:"mm",
-format:"a4"
-});
-
-const nome=await buscarNomeMembro(doc.membro_id);
-await montarPaginaPdf(pdf,doc,nome,1);
-pdf.save("IMCA_documento.pdf");
-}
-
-function voltar(){
-atual=null;
-editando=null;
-tela("inicio");
-atualizarContagens();
-}
-
-window.entrar=entrar;
-window.sair=sair;
-window.carregar=carregar;
-window.voltar=voltar;
-window.abrirCentral=abrirCentral;
-window.carregarCentral=carregarCentral;
-window.selecionarTodos=selecionarTodos;
-window.exportarSelecionados=exportarSelecionados;
-
-inicializar();
-
-})();
 </script>
 </body>
 </html>
+
