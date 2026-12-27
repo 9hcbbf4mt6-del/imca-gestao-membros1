@@ -89,7 +89,31 @@ footer{text-align:center;padding:25px;color:#687386;font-size:12px}
 <button class="card" type="button" onclick="abrirModulo('Aniversários')"><span>🎂</span><h3>Aniversários</h3></button>
 
 </div>
+<section id="modulo-membros" style="display:none;background:white;padding:20px;border-radius:12px;margin-top:20px">
 
+  <h2>Cadastro de Membros</h2>
+
+  <label>Nome completo</label>
+
+  <input id="nomeMembro" type="text" placeholder="Digite o nome completo">
+
+  <label>Telefone</label>
+
+  <input id="telefoneMembro" type="tel" placeholder="Telefone">
+
+  <label>Endereço</label>
+
+  <input id="enderecoMembro" type="text" placeholder="Endereço">
+
+  <button type="button" onclick="salvarMembro()">Salvar membro</button>
+
+  <h3>Membros cadastrados</h3>
+
+  <div id="listaMembros"></div>
+
+  <button type="button" onclick="voltarInicio()">Voltar</button>
+
+</section>
 </main>
 
 <footer>IMCA © Sistema de Gestão de Membros</footer>
@@ -113,7 +137,25 @@ document.getElementById('status').textContent =
 'Configuração inicial do Supabase preparada.';
 function abrirModulo(nome) {
 
-  alert("Módulo selecionado: " + nome);
+  if (nome === 'Membros') {
+
+    document.querySelector('.grid').style.display = 'none';
+
+    document.getElementById('modulo-membros').style.display = 'block';
+
+  } else {
+
+    alert("Módulo selecionado: " + nome);
+
+  }
+
+}
+
+function voltarInicio() {
+
+  document.getElementById('modulo-membros').style.display = 'none';
+
+  document.querySelector('.grid').style.display = 'grid';
 
 }
 </script>
