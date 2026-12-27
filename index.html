@@ -2322,6 +2322,33 @@ window.salvarContatosMembroIMCA = salvarContatosMembroIMCA;
 /* FIM DAS FUNCIONALIDADES JAVASCRIPT */
 
 </script>
+<script>
+/* CORREÇÃO 1: acesso e abertura dos módulos */
+carregarPerfil = async function () {
+  perfilAtual = null;
+  const { data, error } = await db
+    .from("profiles")
+    .select("role, active")
+    .eq("id", usuarioAtual.id)
+    .maybeSingle();
+  if (!error && data && data.active) perfilAtual = data.role;
+};
+
+window.abrirModulo = async function (chave) {
+  if (!usuarioAtual) return;
+  await carregarPerfil();
+  if (!podeAcessarIMCA(chave)) {
+    alert("Seu perfil não possui permissão para acessar este módulo.");
+    return;
+  }
+  moduloAtual = chave;
+  document.getElementById("telaInicio").classList.add("oculto");
+  document.getElementById("telaModulo").classList.remove("oculto");
+  document.getElementById("tituloModulo").textContent = modulosIMCA[chave].titulo;
+  document.getElementById("descricaoModulo").textContent = modulosIMCA[chave].descricao;
+  carregarModuloIMCA(chave);
+};
+</script>
 </body>
 </html>
 
