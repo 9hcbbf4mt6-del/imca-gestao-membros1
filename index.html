@@ -76,7 +76,7 @@ let perfil = null, lista = [], refs = {};
 /* Campo: [coluna, rótulo, tipo, obrigatório]. Lista = opções; "@membros" e "@cultos" = seleção do cadastro. */
 const SN = "simnao";
 const M = {
-  membros: ["👥","Membros","members","full_name",[["full_name","Nome completo","text",1],["phone","Telefone","tel"],["birth_date","Nascimento","date"],["sexo","Sexo",["Feminino","Masculino"],1],["cargo","Cargo atual","text"],["data_membro","Membro desde","date"],["cpf","CPF","text"],["naturalidade","Natural do estado","text"],["nacionalidade","Nacionalidade","text"],["nome_pai","Nome do pai","text"],["nome_mae","Nome da mãe","text"],["marital_status","Estado civil",["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)","União estável","Mora junto"]],["data_uniao","Data da união","date"],["nome_conjuge","Nome do cônjuge","text"],["profissao","Profissão","text"],["escolaridade","Escolaridade","text"],["address","Endereço","text"],["bairro","Bairro","text"],["municipio","Município","text"],["cep","CEP","text"],["email","E-mail","email"],["data_batismo","Data do batismo","date"],["came_from_other_church","Veio de outra igreja?",SN],["previous_church","Igreja anterior","text"],["had_role","Já exerceu cargo?",SN],["previous_role","Cargo anterior","text"],["notes","Observações","area"]]],
+  membros: ["👥","Membros","members","full_name",[["full_name","Nome completo","text",1],["phone","Telefone","tel"],["birth_date","Nascimento","date"],["sexo","Sexo",["Feminino","Masculino"],1],["cargo","Cargo atual","text"],["status","Situação",["ativo","inativo"],1],["data_membro","Membro desde","date"],["cpf","CPF","text"],["naturalidade","Natural do estado","text"],["nacionalidade","Nacionalidade","text"],["nome_pai","Nome do pai","text"],["nome_mae","Nome da mãe","text"],["marital_status","Estado civil",["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)","União estável","Mora junto"]],["data_uniao","Data da união","date"],["nome_conjuge","Nome do cônjuge","text"],["profissao","Profissão","text"],["escolaridade","Escolaridade","text"],["address","Endereço","text"],["bairro","Bairro","text"],["municipio","Município","text"],["cep","CEP","text"],["email","E-mail","email"],["data_batismo","Data do batismo","date"],["came_from_other_church","Veio de outra igreja?",SN],["previous_church","Igreja anterior","text"],["had_role","Já exerceu cargo?",SN],["previous_role","Cargo anterior","text"],["notes","Observações","area"]]],
   convertidos: ["🌱","Novos convertidos","novos_convertidos","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_conversao","Data da conversão","date"],["acompanhado","Em acompanhamento?",SN],["observacoes","Observações","area"]]],
   batismos: ["💧","Batismos","batismos","nome",[["nome","Nome","text",1],["sexo","Sexo",["Feminino","Masculino"],1],["data_batismo","Data do batismo","date"],["observacoes","Observações","area"]]],
   visitantes: ["🤝","Visitantes","visitantes","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_visita","Data da visita","date"],["retornou","Retornou?",SN],["observacoes","Observações","area"]]],
@@ -114,6 +114,7 @@ async function entrou() {
   if (!user) return;
   const {data, error} = await db.from("profiles").select("role,active").eq("id", user.id).maybeSingle();
   $("login").hidden = true; $("app").hidden = false; $("btSair").hidden = false;
+  if (data?.active && data.role === "membro") return areaMembro();
   perfil = data?.active && ["secretaria","administrativo","pastor"].includes(data.role) ? data.role : null;
   if (!perfil) return tela(`<p>${error ? esc(error.message) : "Esta conta não tem acesso da equipe."}</p>`);
   $("menu").hidden = false;
@@ -184,7 +185,7 @@ function filtrar(k, busca) {
   $("linhas").innerHTML = lista.map(r => {
     const texto = campos.map(c => mostra(r[c[0]], c[2])).join(" ").toLowerCase();
     if (!texto.includes(busca.toLowerCase())) return "";
-    return `<tr>${campos.slice(0,3).map(c => `<td>${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">Editar</button>${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+    return `<tr>${campos.slice(0,3).map(c => `<td>${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">Editar</button>${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="4">Nenhum registro encontrado.</td></tr>`;
 }
 
@@ -198,7 +199,7 @@ function paraCampo(v, tipo) {
 function editar(k, id, previa) {
   const [, nome, tabela, , campos] = M[k];
   const reg = lista.find(r => r.id === id);
-  const valores = reg || {...(k === "membros" ? {data_membro:hoje(), cargo:"Membro"} : {}), ...previa};
+  const valores = reg || {...(k === "membros" ? {data_membro:hoje(), cargo:"Membro", status:"ativo"} : {}), ...previa};
   tela(`<h2>${nome}: ${reg ? "editar" : "novo"}</h2><form id="f">${campos.map(([col, rotulo, tipo, obr]) => {
     const v = paraCampo(valores[col], tipo), req = obr ? "required" : "";
     const ops = tipo === SN ? [["true","Sim"],["false","Não"]] : Array.isArray(tipo) ? tipo.map(o => [o,o]) : refs[tipo];
@@ -525,6 +526,13 @@ function baixar(blob, nome) {
   a.href = URL.createObjectURL(blob); a.download = nome; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+async function gerarArquivo(c, tipo) {
+  if (tipo === "carteirinha") return new Promise(ok => c.toBlob(ok, "image/png"));
+  const [w, h] = tipo === "apresentacao" ? [595.28, 425.2] : [841.89, 595.28];
+  const doc = new jspdf.jsPDF({orientation:"landscape", unit:"pt", format:[w, h]});
+  doc.addImage(c.toDataURL("image/jpeg", .95), "JPEG", 0, 0, w, h);
+  return doc.output("blob");
+}
 const DOCS = {membros:[["Carteirinha","carteirinha"],["Certificado de membro","membro"]], batismos:[["Certificado de batismo","batismo"]], apresentacoes:[["Certificado de apresentação","apresentacao"]]};
 
 async function documentos(k, id) {
@@ -546,19 +554,14 @@ async function documentos(k, id) {
       const b = document.createElement("button");
       b.className = "bt";
       const arquivo = `${tipo}_${nome.replace(/[^\p{L}\p{N}]+/gu, "_")}`;
-      if (tipo === "carteirinha") {
-        b.textContent = "Baixar PNG";
-        b.onclick = () => c.toBlob(bl => baixar(bl, arquivo + ".png"), "image/png");
-      } else {
-        b.textContent = "Baixar PDF";
-        b.onclick = () => {
-          const [w, h] = tipo === "apresentacao" ? [595.28, 425.2] : [841.89, 595.28];
-          const doc = new jspdf.jsPDF({orientation:"landscape", unit:"pt", format:[w, h]});
-          doc.addImage(c.toDataURL("image/jpeg", .95), "JPEG", 0, 0, w, h);
-          doc.save(arquivo + ".pdf");
-        };
-      }
+      b.textContent = tipo === "carteirinha" ? "Baixar PNG" : "Baixar PDF";
+      b.onclick = async () => baixar(await gerarArquivo(c, tipo), arquivo + (tipo === "carteirinha" ? ".png" : ".pdf"));
       bloco.append(c, b);
+      if (k === "membros") {
+        const {error: erroPub} = await db.storage.from("documentos").upload(`${r.id}/${tipo}.${tipo === "carteirinha" ? "png" : "pdf"}`,
+          await gerarArquivo(c, tipo), {upsert:true, contentType:tipo === "carteirinha" ? "image/png" : "application/pdf"});
+        bloco.insertAdjacentHTML("beforeend", `<p>${erroPub ? "Não publicado na área do membro: " + esc(erroPub.message) : "✅ Disponível na área do membro"}</p>`);
+      }
     } catch (e) { bloco.insertAdjacentHTML("beforeend", `<p class="msg">${esc(e.message)}</p>`); }
   }
 }
@@ -607,6 +610,68 @@ async function lerFicha(input) {
     editar("membros", null, achados);
     $("msg").textContent = "Confira todos os dados com a ficha antes de salvar.";
   } catch (e) { aviso.textContent = e.message; }
+}
+
+/* ===== Acesso do membro (criado pela equipe) ===== */
+function telaAcesso(id) {
+  const m = lista.find(x => x.id === id), tem = !!m.user_id;
+  tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Acesso de ${esc(m.full_name)}</h2>
+    <p>${tem ? "Este membro já tem login. Você pode definir uma nova senha." : "Crie o login do membro. Entregue a senha somente a ele."}</p>
+    <form id="fa">${tem ? "" : `<label>E-mail<input type="email" name="email" value="${esc(m.email)}" required></label>`}
+    <label>${tem ? "Nova senha" : "Senha"} (mínimo 8 caracteres)<input name="senha" type="text" minlength="8" autocomplete="off" required></label>
+    <button class="bt">${tem ? "Salvar nova senha" : "Criar acesso"}</button><p class="msg" id="msg"></p></form>`);
+  $("fa").onsubmit = async e => {
+    e.preventDefault();
+    const botao = e.target.querySelector(".bt");
+    botao.disabled = true; $("msg").textContent = "Aguarde...";
+    const {data, error} = await db.functions.invoke("criar-acesso", {body:{membro_id:id, email:e.target.email?.value, senha:e.target.senha.value}});
+    if (error) { botao.disabled = false; $("msg").textContent = (await error.context?.json?.().catch(() => null))?.erro || error.message; return; }
+    $("msg").textContent = (data.redefinida ? "Senha alterada para " : "Acesso criado para ") + data.email + ".";
+  };
+}
+
+/* ===== Área do membro ===== */
+async function areaMembro() {
+  $("menu").hidden = true;
+  tela("<p>Carregando...</p>");
+  const {data, error} = await db.rpc("meus_dados");
+  if (error) return tela(`<p class="msg">${esc(error.message)}</p>`);
+  const m = data?.[0];
+  if (!m) return tela("<h2>Acesso indisponível</h2><p>Seu acesso não está ativo. Procure a Secretaria da igreja.</p>");
+  const [docs, avisos, agenda] = await Promise.all([
+    db.storage.from("documentos").list(m.id),
+    db.from("comunicados").select("*").order("criado_em", {ascending:false}).limit(20),
+    db.from("agenda").select("*").gte("inicio", new Date(hoje() + "T00:00:00").toISOString()).order("inicio").limit(20)
+  ]);
+  const nomes = {"carteirinha.png":"Carteirinha (PNG)", "membro.pdf":"Certificado de membro (PDF)", "batismo.pdf":"Certificado de batismo (PDF)"};
+  const meus = (docs.data || []).filter(a => nomes[a.name]);
+  const niverHoje = m.birth_date && faltam(m.birth_date) === 0;
+  tela(`<h2>Olá, ${esc(m.full_name.trim().split(/\s+/)[0])}!</h2>
+    ${niverHoje ? `<div class="niver"><div style="white-space:pre-line">${esc(MSG_NIVER)}</div></div>` : ""}
+    <h3>Meus documentos</h3><div id="carteira"></div>
+    ${meus.map(a => `<button class="bt" onclick="baixarMeu('${m.id}','${a.name}')">Baixar ${nomes[a.name]}</button>`).join("") || "<p>Seus documentos ainda não foram publicados. Procure a Secretaria.</p>"}
+    <h3>Comunicados</h3>${(avisos.data || []).map(c => `<div class="niver"><div style="white-space:pre-line"><b>${esc(c.titulo)}</b>\n${esc(c.mensagem)}</div></div>`).join("") || "<p>Nenhum comunicado.</p>"}
+    <h3>Próximos eventos</h3>${(agenda.data || []).map(a => `<div class="niver"><div style="white-space:pre-line"><b>${esc(a.titulo)}</b>\n📅 ${esc(mostra(a.inicio,"datetime-local"))}${a.local ? "\n📍 " + esc(a.local) : ""}${a.descricao ? "\n" + esc(a.descricao) : ""}</div></div>`).join("") || "<p>Nenhum evento agendado.</p>"}
+    <h3>Meus contatos</h3><form id="fc">
+      <label>Telefone<input name="phone" type="tel" value="${esc(m.phone)}"></label>
+      <label>E-mail de contato<input name="email" type="email" value="${esc(m.email)}"></label>
+      <label>Endereço<input name="address" value="${esc(m.address)}"></label>
+      <button class="bt">Salvar contatos</button><p class="msg" id="msg"></p></form>`);
+  $("fc").onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target.elements;
+    const {error} = await db.rpc("atualizar_meus_contatos", {p_telefone:f.phone.value, p_email:f.email.value, p_endereco:f.address.value});
+    $("msg").textContent = error ? "Não foi possível salvar: " + error.message : "Contatos atualizados.";
+  };
+  if (meus.some(a => a.name === "carteirinha.png")) {
+    const {data: img} = await db.storage.from("documentos").download(`${m.id}/carteirinha.png`);
+    if (img && $("carteira")) $("carteira").innerHTML = `<img alt="Minha carteirinha" style="width:100%;max-width:640px" src="${URL.createObjectURL(img)}">`;
+  }
+}
+async function baixarMeu(id, nome) {
+  const {data, error} = await db.storage.from("documentos").download(`${id}/${nome}`);
+  if (error) return alert("Documento indisponível. Procure a Secretaria.");
+  baixar(data, nome);
 }
 
 $("login").onsubmit = async e => {
