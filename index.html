@@ -6,6 +6,8 @@
 <meta name="google" content="notranslate">
 <title>IMCA | Gestão de Membros</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Borel&family=Cormorant+Garamond:wght@700&family=Jost:wght@700&family=Source+Serif+4:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:#24324a;line-height:1.45}
@@ -69,11 +71,11 @@ let perfil = null, lista = [], refs = {};
 /* Campo: [coluna, rótulo, tipo, obrigatório]. Lista = opções; "@membros" e "@cultos" = seleção do cadastro. */
 const SN = "simnao";
 const M = {
-  membros: ["👥","Membros","members","full_name",[["full_name","Nome completo","text",1],["birth_date","Nascimento","date"],["phone","Telefone","tel"],["email","E-mail","email"],["address","Endereço","text"],["marital_status","Estado civil",["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)"]],["came_from_other_church","Veio de outra igreja?",SN],["previous_church","Igreja anterior","text"],["had_role","Já exerceu cargo?",SN],["previous_role","Cargo anterior","text"],["notes","Observações","area"]]],
+  membros: ["👥","Membros","members","full_name",[["full_name","Nome completo","text",1],["phone","Telefone","tel"],["birth_date","Nascimento","date"],["sexo","Sexo",["Feminino","Masculino"],1],["cargo","Cargo atual","text"],["data_membro","Membro desde","date"],["cpf","CPF","text"],["naturalidade","Natural do estado","text"],["nacionalidade","Nacionalidade","text"],["nome_pai","Nome do pai","text"],["nome_mae","Nome da mãe","text"],["marital_status","Estado civil",["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)","União estável","Mora junto"]],["data_uniao","Data da união","date"],["nome_conjuge","Nome do cônjuge","text"],["profissao","Profissão","text"],["escolaridade","Escolaridade","text"],["address","Endereço","text"],["bairro","Bairro","text"],["municipio","Município","text"],["cep","CEP","text"],["email","E-mail","email"],["data_batismo","Data do batismo","date"],["came_from_other_church","Veio de outra igreja?",SN],["previous_church","Igreja anterior","text"],["had_role","Já exerceu cargo?",SN],["previous_role","Cargo anterior","text"],["notes","Observações","area"]]],
   convertidos: ["🌱","Novos convertidos","novos_convertidos","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_conversao","Data da conversão","date"],["acompanhado","Em acompanhamento?",SN],["observacoes","Observações","area"]]],
-  batismos: ["💧","Batismos","batismos","nome",[["nome","Nome","text",1],["data_batismo","Data do batismo","date"],["observacoes","Observações","area"]]],
+  batismos: ["💧","Batismos","batismos","nome",[["nome","Nome","text",1],["sexo","Sexo",["Feminino","Masculino"],1],["data_batismo","Data do batismo","date"],["observacoes","Observações","area"]]],
   visitantes: ["🤝","Visitantes","visitantes","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_visita","Data da visita","date"],["retornou","Retornou?",SN],["observacoes","Observações","area"]]],
-  apresentacoes: ["👶","Apresentação de bebês","apresentacoes_bebes","data_apresentacao",[["nome","Nome do bebê","text",1],["data_nascimento","Nascimento","date"],["responsaveis","Pais ou responsáveis","text"],["data_apresentacao","Data da apresentação","date"],["observacoes","Observações","area"]]],
+  apresentacoes: ["👶","Apresentação de bebês","apresentacoes_bebes","data_apresentacao",[["nome","Nome do bebê","text",1],["sexo","Sexo",["Feminino","Masculino"],1],["data_nascimento","Nascimento","date",1],["nome_mae","Nome da mãe","text"],["nome_pai","Nome do pai","text"],["data_apresentacao","Data da apresentação","date",1],["observacoes","Observações","area"]]],
   cultos: ["🕊️","Cultos","cultos","data_culto",[["titulo","Culto","text",1],["data_culto","Data e hora","datetime-local",1],["descricao","Descrição","area"]]],
   frequencia: ["📋","Frequência","frequencia","criado_em",[["membro_id","Membro","@membros",1],["culto_id","Culto","@cultos",1],["presente","Presente?",SN]]],
   movimentacao: ["🔄","Movimentação","movimentacao_membros","data_movimentacao",[["membro_id","Membro","@membros",1],["tipo","Tipo",["Transferência","Desligamento","Mudança de congregação","Outro"],1],["data_movimentacao","Data","date"],["descricao","Descrição","area"]]],
@@ -85,7 +87,7 @@ const M = {
   comunicados: ["📢","Comunicados","comunicados","criado_em",[["titulo","Título","text",1],["mensagem","Mensagem","area",1],["ativo","Ativo?",SN]]],
   devocionais: ["📖","Devocionais","devocionais","data_publicacao",[["titulo","Título","text",1],["conteudo","Mensagem","area",1],["data_publicacao","Data","date"],["ativo","Ativo?",SN]]]
 };
-const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"]};
+const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"]};
 const SECRETARIA = ["apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios"];
 const pode = k => perfil !== "secretaria" || SECRETARIA.includes(k);
 
@@ -118,7 +120,7 @@ const GRUPOS = [
   ["Cultos e agenda", "#fff3dc", ["cultos","frequencia","agenda","ministerios"]],
   ["Cuidado pastoral", "#fde8ec", ["visitas","familias","oracao"]],
   ["Comunicação", "#e3f6ee", ["comunicados","devocionais"]],
-  ["Administração", "#f0eafd", ["movimentacao","relatorios","backup"]]
+  ["Administração", "#f0eafd", ["movimentacao","relatorios","modelos","backup"]]
 ];
 
 async function inicio() {
@@ -145,6 +147,7 @@ async function abrir(k) {
   if (!perfil || !pode(k)) return;
   tela("<p>Carregando...</p>");
   try {
+    if (k === "modelos") return await telaModelos();
     if (k === "aniversarios") return await aniversarios();
     if (k === "relatorios") return await relatorios();
     if (k === "backup") return tela(`${voltar}<h2>Backup</h2><button class="bt" onclick="backup()">Baixar backup</button>`);
@@ -154,6 +157,7 @@ async function abrir(k) {
     if (campos.some(c => c[2] === "@cultos")) refs["@cultos"] = (await todos("cultos","data_culto")).map(c => [c.id, `${c.titulo} (${mostra(c.data_culto,"datetime-local")})`]);
     lista = await todos(tabela, ordem);
     tela(`${voltar}<h2>${M[k][1]}</h2><button class="bt" onclick="editar('${k}')">Novo registro</button>
+      ${k === "membros" ? `<label class="bt sec" style="display:inline-block">📄 Ler ficha (PDF ou foto)<input type="file" accept="application/pdf,image/jpeg,image/png" hidden onchange="lerFicha(this)"></label><p class="msg" id="avisoFicha"></p>` : ""}
       <input placeholder="Pesquisar" oninput="filtrar('${k}',this.value)">
       <div class="area"><table><thead><tr>${campos.slice(0,3).map(c => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody id="linhas"></tbody></table></div>`);
     filtrar(k, "");
@@ -174,7 +178,7 @@ function filtrar(k, busca) {
   $("linhas").innerHTML = lista.map(r => {
     const texto = campos.map(c => mostra(r[c[0]], c[2])).join(" ").toLowerCase();
     if (!texto.includes(busca.toLowerCase())) return "";
-    return `<tr>${campos.slice(0,3).map(c => `<td>${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">Editar</button></td></tr>`;
+    return `<tr>${campos.slice(0,3).map(c => `<td>${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">Editar</button>${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="4">Nenhum registro encontrado.</td></tr>`;
 }
 
@@ -185,18 +189,19 @@ function paraCampo(v, tipo) {
   return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
 }
 
-function editar(k, id) {
+function editar(k, id, previa) {
   const [, nome, tabela, , campos] = M[k];
   const reg = lista.find(r => r.id === id);
+  const valores = reg || {...(k === "membros" ? {data_membro:hoje(), cargo:"Membro"} : {}), ...previa};
   tela(`<h2>${nome}: ${reg ? "editar" : "novo"}</h2><form id="f">${campos.map(([col, rotulo, tipo, obr]) => {
-    const v = paraCampo(reg?.[col], tipo), req = obr ? "required" : "";
+    const v = paraCampo(valores[col], tipo), req = obr ? "required" : "";
     const ops = tipo === SN ? [["true","Sim"],["false","Não"]] : Array.isArray(tipo) ? tipo.map(o => [o,o]) : refs[tipo];
     let campo;
     if (ops) campo = `<select name="${col}" ${req}><option value="">Selecione</option>${[...ops, ...(v && !ops.some(o => o[0] === v) ? [[v,v]] : [])].map(([val, t]) => `<option value="${esc(val)}" ${val === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
     else if (tipo === "area") campo = `<textarea name="${col}" rows="4" ${req}>${esc(v)}</textarea>`;
     else campo = `<input name="${col}" type="${tipo}" value="${esc(v)}" ${req}>`;
     return `<label>${rotulo}${campo}</label>`;
-  }).join("")}<button class="bt">Salvar</button><button type="button" class="bt sec" onclick="abrir('${k}')">Cancelar</button><p class="msg" id="msg"></p></form>`);
+  }).join("")}${k === "membros" ? `<label>Foto<input type="file" name="foto" accept="image/jpeg,image/png"></label>` : ""}<button class="bt">Salvar</button><button type="button" class="bt sec" onclick="abrir('${k}')">Cancelar</button><p class="msg" id="msg"></p></form>`);
 
   $("f").onsubmit = async e => {
     e.preventDefault();
@@ -210,8 +215,19 @@ function editar(k, id) {
     const botao = e.target.querySelector(".bt");
     botao.disabled = true;
     const q = reg ? db.from(tabela).update(dados).eq("id", reg.id) : db.from(tabela).insert(dados);
-    const {error} = await q.select().single();
+    const {data: salvo, error} = await q.select().single();
     if (error) { botao.disabled = false; $("msg").textContent = "Não foi possível salvar: " + error.message; return; }
+    const foto = e.target.elements.foto?.files[0];
+    if (foto) {
+      try {
+        const caminho = `${salvo.id}.jpg`;
+        const envio = await db.storage.from("fotos").upload(caminho, await reduzir(foto, 900), {upsert:true, contentType:"image/jpeg"});
+        if (envio.error) throw envio.error;
+        const atual = await db.from(tabela).update({photo_url:caminho}).eq("id", salvo.id);
+        if (atual.error) throw atual.error;
+      } catch (err) { alert("O cadastro foi salvo, mas a foto não: " + err.message); }
+    }
+    if (DOCS[k]) return documentos(k, salvo.id);
     abrir(k);
   };
 }
@@ -242,6 +258,215 @@ async function backup() {
     a.download = `backup_imca_${new Date().toISOString().slice(0,10)}.json`;
     a.click();
   } catch (e) { alert("Backup não concluído: " + e.message); }
+}
+
+/* ===== Documentos (carteirinha PNG e certificados PDF) ===== */
+const MODELOS = ["carteirinha_com_foto","carteirinha_sem_foto","membro_feminino","membro_masculino","batismo_feminino","batismo_masculino","apresentacao_feminino","apresentacao_masculino"];
+const dataBR = v => v ? v.split("-").reverse().join("/") : "";
+const extenso = v => new Date((v || hoje()) + "T12:00:00").toLocaleDateString("pt-BR", {day:"2-digit", month:"long", year:"numeric"});
+const hoje = () => new Date().toLocaleDateString("en-CA");
+
+async function imagemDe(bucket, caminho) {
+  const {data, error} = await db.storage.from(bucket).download(caminho);
+  if (error) throw new Error(bucket === "modelos" ? `Envie o modelo "${caminho}" na tela Modelos.` : "Não foi possível abrir a foto.");
+  return createImageBitmap(data);
+}
+async function tela2d(nome) {
+  const img = await imagemDe("modelos", nome + ".png");
+  const c = document.createElement("canvas");
+  c.width = img.width; c.height = img.height;
+  const x = c.getContext("2d");
+  x.drawImage(img, 0, 0);
+  return [c, x];
+}
+/* Parágrafo com quebra de linha. partes: [texto, destacado] */
+function paragrafo(x, partes, o) {
+  const fonte = d => `${d && o.negrito ? 700 : 400} ${o.tam}px "${o.fonte}"`;
+  const palavras = [];
+  let colar = false;
+  for (const [texto, d] of partes) {
+    texto.split(/(\s+)/).forEach(t => {
+      if (!t) return;
+      if (/^\s+$/.test(t)) { colar = false; return; }
+      if (!colar) palavras.push([]);
+      palavras[palavras.length - 1].push([t, !!d]);
+      colar = true;
+    });
+  }
+  const largura = p => p.reduce((s, [t, d]) => (x.font = fonte(d), s + x.measureText(t).width), 0);
+  x.font = fonte(false);
+  const espaco = x.measureText(" ").width;
+  const linhas = [[]];
+  let usado = 0;
+  for (const p of palavras) {
+    const l = largura(p);
+    if (usado && usado + espaco + l > o.larg) { linhas.push([]); usado = 0; }
+    linhas[linhas.length - 1].push(p);
+    usado += (usado ? espaco : 0) + l;
+  }
+  x.fillStyle = "#000";
+  linhas.forEach((linha, i) => {
+    const folga = o.larg - linha.reduce((s, p) => s + largura(p), 0);
+    const vao = i < linhas.length - 1 && linha.length > 1 ? folga / (linha.length - 1) : espaco;
+    let px = o.x, anterior = false;
+    const y = o.y + i * o.linha;
+    linha.forEach((p, j) => {
+      p.forEach(([t, d], k) => {
+        x.font = fonte(d);
+        const l = x.measureText(t).width;
+        x.fillText(t, px, y);
+        if (d) {
+          const ini = anterior && k === 0 && j > 0 ? px - vao : px;
+          x.fillRect(ini, y + o.tam * .16, px + l - ini, o.tam * .06);
+        }
+        anterior = d;
+        px += l;
+      });
+      px += vao;
+    });
+  });
+}
+async function certificado(tipo, r) {
+  const g = r.sexo === "Masculino" ? "masculino" : r.sexo === "Feminino" ? "feminino" : null;
+  if (!g) throw new Error("Informe o sexo no cadastro para escolher o modelo.");
+  const fem = g === "feminino";
+  const nome = r.full_name || r.nome;
+  const [c, x] = await tela2d(`${tipo}_${g}`);
+  const larguraPt = tipo === "apresentacao" ? 595.28 : 841.89;
+  x.scale(c.width / larguraPt, c.width / larguraPt);
+  let data;
+  if (tipo === "membro") {
+    paragrafo(x, [[`Certificamos que ${fem ? "a serva" : "o servo"} de Cristo `], [nome, 1], [` foi oficialmente ${fem ? "recebida" : "recebido"} como membro desta igreja.`]], {fonte:"Source Serif 4", tam:21.3, x:128, y:292, larg:588, linha:29});
+    data = r.data_membro;
+    x.font = '700 14.8px "Cormorant Garamond"';
+    x.fillText(`Magé, ${extenso(data)}`, 198, 475, 178);
+  } else if (tipo === "batismo") {
+    paragrafo(x, [[`Certifico que ${fem ? "a irmã" : "o irmão"} `], [nome, 1], [` foi ${fem ? "batizada" : "batizado"} nas águas, como determina a Palavra de Deus, no Evangelho de Mateus 28:19. Que este ato seja um marco para uma nova vida em Cristo Jesus.`]], {fonte:"Source Serif 4", negrito:true, tam:20.9, x:89, y:295, larg:656, linha:28.6});
+    data = r.data_batismo;
+    x.font = '700 14.8px "Cormorant Garamond"';
+    x.fillText(`Magé, ${extenso(data)}`, 166, 503, 172);
+  } else {
+    if (!r.data_nascimento || !(r.nome_mae || r.nome_pai)) throw new Error("Informe o nascimento e o nome dos pais.");
+    const pais = [r.nome_mae, r.nome_pai].filter(Boolean);
+    const lista = pais.length === 2 ? [[pais[0], 1], [" e "], [pais[1], 1]] : [[pais[0], 1]];
+    const partes = fem
+      ? [["Certificamos que, "], [nome, 1], [" nascida em "], [dataBR(r.data_nascimento), 1], [", filha amada de: "], ...lista, [". Foi apresentada ao Senhor Jesus Cristo, conforme a palavra de Deus em Lucas 2:22."]]
+      : [["Certificamos que "], [nome, 1], [". Nascido no dia "], [dataBR(r.data_nascimento), 1], [", filho amado e esperado de: "], ...lista, [". Foi apresentado ao Senhor Jesus Cristo, conforme a palavra de Deus em Lucas 2:22."]];
+    paragrafo(x, partes, {fonte:"Borel", tam:15, x:58, y:206, larg:478, linha:21});
+    x.font = '700 13.4px "Cormorant Garamond"';
+    x.fillText(extenso(r.data_apresentacao), 103, 337, 140);
+  }
+  return c;
+}
+async function carteirinha(m) {
+  const temFoto = String(m.photo_url || "").startsWith(m.id);
+  const [c, x] = await tela2d(temFoto ? "carteirinha_com_foto" : "carteirinha_sem_foto");
+  x.scale(c.width / 1011, c.width / 1011);
+  const escrever = (t, y) => {
+    let tam = 31;
+    do { x.font = `700 ${tam}px "Jost"`; tam--; } while (x.measureText(t).width > 690 && tam > 14);
+    x.fillStyle = "#fff"; x.fillText(t, 42, y);
+  };
+  escrever((m.full_name || "").toUpperCase(), temFoto ? 367 : 366);
+  escrever(dataBR(m.birth_date), temFoto ? 468 : 467);
+  escrever((m.cargo || "Membro").toUpperCase(), temFoto ? 542 : 549);
+  if (temFoto) {
+    const f = await imagemDe("fotos", m.photo_url);
+    const [dx, dy, w, h] = [758, 226, 201, 304];
+    const s = Math.max(w / f.width, h / f.height);
+    x.save(); x.beginPath(); x.roundRect(dx, dy, w, h, 14); x.clip();
+    x.drawImage(f, dx + (w - f.width * s) / 2, dy + (h - f.height * s) / 2, f.width * s, f.height * s);
+    x.restore();
+  }
+  return c;
+}
+function baixar(blob, nome) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = nome; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const DOCS = {membros:[["Carteirinha","carteirinha"],["Certificado de membro","membro"]], batismos:[["Certificado de batismo","batismo"]], apresentacoes:[["Certificado de apresentação","apresentacao"]]};
+
+async function documentos(k, id) {
+  tela("<p>Gerando documentos...</p>");
+  const {data: r, error} = await db.from(M[k][2]).select("*").eq("id", id).single();
+  if (error) return falha(error);
+  const nome = r.full_name || r.nome;
+  tela(`<button class="bt sec" onclick="abrir('${k}')">Voltar</button><h2>Documentos de ${esc(nome)}</h2><div id="docs"></div>`);
+  await Promise.all(['700 30px "Jost"','400 20px "Source Serif 4"','700 20px "Source Serif 4"','400 15px "Borel"','700 14px "Cormorant Garamond"'].map(f => document.fonts.load(f)));
+  const lista = [...DOCS[k]];
+  if (k === "membros" && r.data_batismo) lista.push(["Certificado de batismo","batismo"]);
+  for (const [titulo, tipo] of lista) {
+    const bloco = document.createElement("div");
+    bloco.innerHTML = `<h3>${titulo}</h3>`;
+    $("docs")?.append(bloco);
+    try {
+      const c = tipo === "carteirinha" ? await carteirinha(r) : await certificado(tipo, r);
+      c.style.cssText = "width:100%;max-width:640px;display:block;margin-bottom:8px";
+      const b = document.createElement("button");
+      b.className = "bt";
+      const arquivo = `${tipo}_${nome.replace(/[^\p{L}\p{N}]+/gu, "_")}`;
+      if (tipo === "carteirinha") {
+        b.textContent = "Baixar PNG";
+        b.onclick = () => c.toBlob(bl => baixar(bl, arquivo + ".png"), "image/png");
+      } else {
+        b.textContent = "Baixar PDF";
+        b.onclick = () => {
+          const [w, h] = tipo === "apresentacao" ? [595.28, 425.2] : [841.89, 595.28];
+          const doc = new jspdf.jsPDF({orientation:"landscape", unit:"pt", format:[w, h]});
+          doc.addImage(c.toDataURL("image/jpeg", .95), "JPEG", 0, 0, w, h);
+          doc.save(arquivo + ".pdf");
+        };
+      }
+      bloco.append(c, b);
+    } catch (e) { bloco.insertAdjacentHTML("beforeend", `<p class="msg">${esc(e.message)}</p>`); }
+  }
+}
+
+/* ===== Envio dos modelos ===== */
+async function telaModelos() {
+  const {data, error} = await db.storage.from("modelos").list();
+  if (error) return falha(error);
+  const tem = new Set(data.map(a => a.name));
+  tela(`${voltar}<h2>Modelos dos documentos</h2><p>Selecione os 8 arquivos PNG de uma vez.</p>
+    <input type="file" accept="image/png" multiple onchange="enviarModelos(this.files)">
+    <p class="msg" id="msg"></p>${MODELOS.map(n => `<p>${tem.has(n + ".png") ? "✅" : "⬜"} ${n}.png</p>`).join("")}`);
+}
+async function enviarModelos(arquivos) {
+  for (const a of arquivos) {
+    if (!MODELOS.includes(a.name.replace(/\.png$/i, ""))) return $("msg").textContent = "Nome de arquivo não reconhecido: " + a.name;
+    $("msg").textContent = "Enviando " + a.name + "...";
+    const {error} = await db.storage.from("modelos").upload(a.name, a, {upsert:true});
+    if (error) return $("msg").textContent = error.message;
+  }
+  telaModelos();
+}
+
+/* ===== Foto e leitura da ficha ===== */
+async function reduzir(arquivo, maximo) {
+  const img = await createImageBitmap(arquivo, {imageOrientation:"from-image"});
+  const s = Math.min(1, maximo / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = img.width * s; c.height = img.height * s;
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, "image/jpeg", .88));
+}
+const base64 = blob => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result.split(",")[1]); f.readAsDataURL(blob); });
+
+async function lerFicha(input) {
+  let a = input.files[0];
+  if (!a) return;
+  const aviso = $("avisoFicha");
+  aviso.textContent = "Lendo a ficha...";
+  try {
+    if (a.type.startsWith("image/")) a = await reduzir(a, 2000);
+    if (a.size > 5e6) throw new Error("Arquivo maior que 5 MB.");
+    const {data, error} = await db.functions.invoke("ler-ficha", {body:{mime:a.type, dados:await base64(a)}});
+    if (error) throw new Error((await error.context?.json?.().catch(() => null))?.erro || error.message);
+    const achados = Object.fromEntries(Object.entries(data.campos).filter(([, v]) => v));
+    editar("membros", null, achados);
+    $("msg").textContent = "Confira todos os dados com a ficha antes de salvar.";
+  } catch (e) { aviso.textContent = e.message; }
 }
 
 $("login").onsubmit = async e => {
