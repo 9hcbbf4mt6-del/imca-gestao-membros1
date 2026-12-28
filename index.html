@@ -286,13 +286,34 @@ function mostra(v, tipo) {
   return v;
 }
 
+/* Aba Batismos: um bloco por dia de batismo, cada um com seus certificados */
+function marcarBatismo(data, sim) {
+  document.querySelectorAll(`.doc[data-batismo="${data}"]`).forEach(c => { c.checked = sim; sim ? selecionados.add(c.value) : selecionados.delete(c.value); });
+}
+function certificadosDoBatismo(data, botao) {
+  selecionados.clear();
+  lista.filter(r => (r.data_batismo || "") === data).forEach(r => selecionados.add(r.id));
+  document.querySelectorAll(".doc").forEach(c => c.checked = selecionados.has(c.value));
+  return baixarSelecionados("batismos", "pdf", botao);
+}
 function filtrar(k, busca) {
   const campos = M[k][4];
-  $("linhas").innerHTML = lista.map(r => {
+  // mais recente primeiro; dentro do dia, continua em ordem de nome
+  const ordenada = k === "batismos" ? [...lista].sort((a, b) => (b.data_batismo || "").localeCompare(a.data_batismo || "")) : lista;
+  let dia = null;
+  $("linhas").innerHTML = ordenada.map(r => {
     if (k === "membros" && busca.trim() && menorDe12(r)) return "";
     const texto = " " + chaveNome(campos.map(c => mostra(r[c[0]], c[2])).join(" "));
     if (!chaveNome(busca).split(" ").every(l => texto.includes(" " + l))) return "";
-    return `<tr>${campos.slice(0, k === "membros" || k === "criancas" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+    let titulo = "";
+    if (k === "batismos" && (r.data_batismo || "") !== dia) {
+      dia = r.data_batismo || "";
+      const total = lista.filter(x => (x.data_batismo || "") === dia).length;
+      titulo = `<tr class="grupo"><td colspan="4" style="background:#eef2f9;padding-top:14px"><b>💧 ${dia ? "Batismo de " + mostra(dia, "date") : "Sem data de batismo"}</b> — ${total} pessoa(s)<br>
+        <label style="display:inline-block;margin-right:10px"><input type="checkbox" class="caixa" onchange="marcarBatismo('${dia}', this.checked)"> Selecionar este batismo</label>
+        <button class="bt sec" onclick="certificadosDoBatismo('${dia}', this)">📜 Certificados deste batismo (PDF)</button></td></tr>`;
+    }
+    return titulo + `<tr>${campos.slice(0, k === "membros" || k === "criancas" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${k === "batismos" ? `data-batismo="${r.data_batismo || ""}"` : ""} ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="5">Nenhum registro encontrado.</td></tr>`;
 }
 
