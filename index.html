@@ -266,7 +266,7 @@ async function abrir(k) {
     if (k === "membros") lista.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity) || 0);
     if (k === "cultos") lista.reverse();
     selecionados.clear();
-    tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Departamentos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
+    tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Departamentos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label> <label class="bt sec" style="display:inline-block">🖼️ Importar fotos (ZIP ou imagens)<input type="file" accept=".zip,image/jpeg,image/png" multiple hidden onchange="importarFotos(this)"></label><p class="msg" id="msgFotos"></p><p class="msg" id="avisoPdf"></p>` : ""}
       <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="filtrar('${k}',this.value)">
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
@@ -495,6 +495,42 @@ async function buscarCep(campo) {
     (mantidos.length ? " • Os campos já preenchidos não foram alterados." : " • Acrescente o número no endereço."), true);
 }
 document.addEventListener("input", e => { if (e.target.matches?.('input[name="cep"]')) buscarCep(e.target); });
+/* Fotos em lote: o nome de cada arquivo é o nome completo do membro. Quem já tem foto não é alterado. */
+async function importarFotos(input) {
+  const aviso = $("msgFotos"), entrada = [...input.files];
+  input.value = "";
+  try {
+    const fotos = [];
+    for (const a of entrada) {
+      if (/\.zip$/i.test(a.name)) {
+        const zip = await JSZip.loadAsync(a);
+        for (const f of Object.values(zip.files)) {
+          if (f.dir || !/\.(jpe?g|png)$/i.test(f.name)) continue;
+          const tipo = /png$/i.test(f.name) ? "image/png" : "image/jpeg";
+          fotos.push({nome:f.name.split("/").pop(), arquivo:new File([await f.async("blob")], "foto", {type:tipo})});
+        }
+      } else fotos.push({nome:a.name, arquivo:a});
+    }
+    if (!fotos.length) return aviso.textContent = "Nenhuma imagem encontrada.";
+    if (!confirm(`Importar ${fotos.length} foto(s)? Quem já tem foto não será alterado.`)) return;
+    const membros = await todos("members", "full_name"), fora = [];
+    let feitas = 0, jaTinham = 0;
+    for (const [i, f] of fotos.entries()) {
+      aviso.textContent = `Enviando foto ${i + 1} de ${fotos.length}...`;
+      const nome = f.nome.replace(/\.[^.]+$/, ""), iguais = acharMembros(membros, nome);
+      if (iguais.length !== 1) { fora.push(`${nome} (${iguais.length ? "nome repetido" : "não encontrado"})`); continue; }
+      const m = iguais[0];
+      if (m.photo_url) { jaTinham++; continue; }
+      const caminho = `${m.id}.jpg`;
+      let {error} = await db.storage.from("fotos").upload(caminho, await reduzir(f.arquivo, 900), {upsert:true, contentType:"image/jpeg"});
+      if (!error) ({error} = await db.from("members").update({photo_url:caminho}).eq("id", m.id));
+      if (error) fora.push(`${nome} (${error.message})`); else { m.photo_url = caminho; feitas++; }
+    }
+    const resumo = `✅ ${feitas} foto(s) importada(s).${jaTinham ? ` ${jaTinham} já tinham foto.` : ""}${fora.length ? " Não importadas: " + fora.join("; ") : ""}`;
+    await abrir("membros");
+    $("msgFotos").textContent = resumo;
+  } catch (e) { aviso.textContent = "Não foi possível importar: " + e.message; }
+}
 const chaveEnvio = (id, assunto) => `wa:${hoje()}:${assunto}:${id}`;
 const jaAberto = k => { try { return !!localStorage.getItem(k); } catch { return false; } };
 
