@@ -63,6 +63,7 @@ nav span{display:block;font-size:22px}
 label.opcao{display:flex;align-items:center;gap:8px}
 label.opcao input{width:auto;margin:0}
 .conta{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#folha{display:none}@media print{body.so-folha>*:not(#folha){display:none!important}body.so-folha #folha{display:block}#folha img{display:block;width:100%;max-height:100vh;object-fit:contain;break-inside:avoid;break-after:page}#folha img:last-child{break-after:auto}}
 @media print{header,#menu,.bt:not(td .bt),input,label{display:none!important}td .bt{border:0;background:none;padding:0;color:#000}}
 .calendario{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 14px}.calendario em{font-style:normal;font-weight:700;text-align:center;font-size:12px}.dia{border:1px solid #e3e8f0;border-radius:8px;min-height:62px;padding:4px;font-size:11px;overflow:hidden}.dia.hoje{border:2px solid #c49a42}.dia span{display:block;background:#fff3dc;border-radius:4px;padding:1px 3px;margin-top:2px;overflow-wrap:anywhere}.cancelado{text-decoration:line-through;opacity:.55}
 .barras{display:flex;gap:3px;align-items:flex-end;margin-bottom:12px}.barras div{flex:1;min-width:0;text-align:center;font-size:10px}.barras i{display:block;background:#c49a42;border-radius:3px 3px 0 0;min-height:2px}.barras b,.barras small{display:block;overflow:hidden}@media print{.barras i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
@@ -848,9 +849,61 @@ async function carteirinha(m) {
   }
   return c;
 }
+/* Depois de baixar um PDF ou PNG, oferece enviar por e-mail ou outro aplicativo (sem custo) */
+function oferecerEnvio(blob, nome) {
+  const tipo = {pdf:"application/pdf", png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg"}[nome.split(".").pop().toLowerCase()];
+  const celular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (!tipo || !celular) return;
+  $("envio")?.remove();
+  const barra = document.createElement("div");
+  barra.id = "envio";
+  barra.style.cssText = "position:fixed;left:8px;right:8px;bottom:90px;z-index:99;background:#fff;border:2px solid #1d4ed8;border-radius:12px;padding:10px;text-align:center;box-shadow:0 4px 16px #0003";
+  barra.innerHTML = `<p>Baixado: <b>${esc(nome)}</b></p><button type="button" class="bt">📧 Enviar por e-mail</button> <button type="button" class="bt">🖨️ Imprimir</button> <button type="button" class="bt sec">Fechar</button>`;
+  const [enviar, imprimir, fechar] = barra.querySelectorAll("button");
+  imprimir.onclick = async () => {
+    imprimir.disabled = true; imprimir.textContent = "Preparando...";
+    try { await imprimirArquivo(blob, tipo); } catch (e) { alert("Não foi possível imprimir. Abra o arquivo baixado e imprima por ele."); }
+    imprimir.disabled = false; imprimir.textContent = "🖨️ Imprimir";
+  };
+  fechar.onclick = () => barra.remove();
+  enviar.onclick = async () => {
+    const arquivo = new File([blob], nome, {type:tipo});
+    if (navigator.canShare?.({files:[arquivo]})) {
+      try { return await navigator.share({files:[arquivo], title:nome}); }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    alert("Seu navegador não anexa sozinho. O e-mail vai abrir: clique no clipe e escolha o arquivo " + nome + " na pasta Downloads.");
+    window.open("https://mail.google.com/mail/?view=cm&fs=1&su=" + encodeURIComponent("Documento IMCA: " + nome), "_blank");
+  };
+  document.body.append(barra);
+}
+/* Impressão pelo celular: cada página do arquivo vira uma imagem */
+async function imprimirArquivo(blob, tipo) {
+  const paginas = [];
+  if (tipo === "application/pdf") {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf = await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const pagina = await pdf.getPage(n), vista = pagina.getViewport({scale:2}), c = document.createElement("canvas");
+      c.width = vista.width; c.height = vista.height;
+      await pagina.render({canvasContext:c.getContext("2d"), viewport:vista, intent:"print"}).promise;
+      paginas.push(c.toDataURL("image/jpeg", .92));
+    }
+  } else paginas.push(URL.createObjectURL(blob));
+  $("folha")?.remove();
+  const folha = document.createElement("div");
+  folha.id = "folha";
+  folha.innerHTML = paginas.map(u => `<img src="${u}">`).join("");
+  document.body.append(folha);
+  await Promise.all([...folha.querySelectorAll("img")].map(i => i.decode()));
+  document.body.classList.add("so-folha");
+  window.onafterprint = () => document.body.classList.remove("so-folha");
+  window.print();
+}
 function baixar(blob, nome) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = nome; a.click();
+  oferecerEnvio(blob, nome);
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 async function gerarArquivo(c, tipo) {
