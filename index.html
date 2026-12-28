@@ -146,6 +146,7 @@ const M = {
   frequencia: ["📋","Frequência","frequencia","criado_em",[["membro_id","Membro","@membros",1],["culto_id","Culto","@cultos",1],["presente","Presente?",SN]]],
   movimentacao: ["🔄","Movimentação","movimentacao_membros","data_movimentacao",[["membro_id","Membro","@membros",1],["tipo","Tipo",["Entrada de novo membro","Transferência de outra igreja","Transferência para outra igreja","Desligamento","Mudança de situação","Mudança de congregação","Outro"],1],["data_movimentacao","Data","date"],["motivo","Motivo","text"],["responsavel","Responsável","text"],["descricao","Descrição","area"]]],
   ministerios: ["⛪","Ministérios","ministerios","nome",[["nome","Ministério","text",1],["responsavel","Responsável","text"],["ativo","Ativo?",SN],["descricao","Descrição","area"]]],
+  reconhecimento: ["🎖️","Reconhecimento Ministerial","reconhecimentos_ministeriais","criado_em",[["membro_id","Membro (nome completo)","@membros",1],["tipo","Tipo",["Reconhecimento","Consagração"],1],["cargo","Cargo ou função ministerial","text",1],["ministerio","Ministério (opcional)","@ministerios"],["igreja_origem","Igreja de origem (no reconhecimento)","text"],["data_consagracao","Data da consagração","date"],["data_certificado","Data do certificado da IMCA","date"],["consagrado_por","Responsável pela consagração","text"],["observacoes","Observações","area"]]],
   agenda: ["📅","Agenda","agenda","inicio",[["titulo","Evento","text",1],["inicio","Início","datetime-local",1],["fim","Fim","datetime-local"],["local","Local","text"],["responsavel","Responsável","text"],["descricao","Descrição","area"]]],
   visitas: ["🏠","Visitas pastorais","visitas_pastorais","data_visita",[["membro_id","Membro","@membros"],["data_visita","Data e hora","datetime-local"],["situacao","Situação",["agendada","realizada","pendente"],1],["familia_id","Ou família acompanhada","@familias"],["endereco","Endereço","text"],["responsavel","Responsável","text"],["motivo","Motivo da visita","area"],["observacoes","Observações","area"]]],
   familias: ["❤️","Acompanhamento familiar","acompanhamento_familiar","nome_familia",[["nome_familia","Família","text",1],["endereco","Endereço","text"],["cesta_basica","Recebe cesta básica?",SN],["observacoes","Observações","area"]]],
@@ -154,7 +155,7 @@ const M = {
   devocionais: ["📖","Devocionais","devocionais","data_publicacao",[["titulo","Título","text",1],["versiculo","Versículo bíblico","text"],["conteudo","Mensagem e reflexão","area",1],["data_publicacao","Data","date"],["ativo","Ativo?",SN]]]
 };
 const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas"], painel:["📈","Crescimento"], historico:["📜","Histórico de alterações"], certificados:["🎓","Central de certificados"]};
-const SECRETARIA = ["criancas","certificados","apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados","fichas"];
+const SECRETARIA = ["reconhecimento","criancas","certificados","apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados","fichas"];
 const pode = k => perfil !== "secretaria" || SECRETARIA.includes(k);
 const podeEditar = k => perfil !== "pastor" || ["visitas","familias","oracao"].includes(k);
 
@@ -212,7 +213,7 @@ function telaAcolhimento(aviso = "") {
 }
 const GRUPOS = [
   
-  ["Cultos e agenda", "#fff3dc", ["cultos","frequencia","agenda","ministerios"]],
+  ["Cultos e agenda", "#fff3dc", ["cultos","frequencia","agenda","ministerios","reconhecimento"]],
   ["Cuidado pastoral", "#fde8ec", ["visitantes","visitas","familias","oracao"]],
   ["Comunicação", "#e3f6ee", ["comunicados","devocionais"]],
   ["Administração", "#f0eafd", ["certificados","movimentacao","painel","relatorios","historico","modelos","backup"]]
@@ -249,6 +250,7 @@ async function abrir(k) {
     if (k === "modelos") return await telaModelos();
     if (k === "fichas") return await telaFichas();
     if (k === "frequencia") return await telaFrequencia();
+    if (k === "reconhecimento") return await telaReconhecimento();
     if (k === "agenda") return await telaAgenda();
     if (k === "painel") return await painelCrescimento();
     if (k === "historico") return await telaHistorico();
@@ -346,6 +348,8 @@ function editar(k, id, previa, ficha) {
     $("f").querySelectorAll("input,select,textarea").forEach(c => c.disabled = true);
     $("f").querySelector(".bt:not(.sec)").remove();
   }
+  if (k === "reconhecimento" && reg && perfil === "administrativo") $("f").insertAdjacentHTML("beforeend", `<button type="button" class="bt sec" style="color:#b91c1c;border-color:#b91c1c;margin-top:18px" onclick="excluirReconhecimento('${reg.id}', this)">🗑️ Excluir registro feito errado</button>`);
+  if (k === "membros" && reg) ministerialDoMembro(reg.id).catch(() => {});
   if (k === "membros" && reg && perfil === "administrativo") {
     $("f").insertAdjacentHTML("beforeend", `<button type="button" class="bt sec" style="color:#b91c1c;border-color:#b91c1c;margin-top:18px" onclick="excluirMembro('${reg.id}', this)">🗑️ Excluir cadastro feito errado</button>`);
   }
@@ -372,6 +376,10 @@ function editar(k, id, previa, ficha) {
       dados[col] = tipo === SN ? v === "true" : tipo === "datetime-local" ? new Date(v).toISOString() : v;
     }
     if (tabela === "members") dados.updated_at = new Date().toISOString();
+    if (k === "reconhecimento") {
+      if (dados.tipo === "Reconhecimento" && !dados.igreja_origem) return $("msg").textContent = "No reconhecimento, informe a igreja de origem.";
+      if (dados.tipo === "Consagração" && (!dados.data_consagracao || !dados.consagrado_por)) return $("msg").textContent = "Na consagração, informe a data e o responsável.";
+    }
     const botao = e.target.querySelector(".bt");
     botao.disabled = true;
     if (k === "membros" && ficha && !reg) {
@@ -389,6 +397,7 @@ function editar(k, id, previa, ficha) {
     const q = reg ? db.from(tabela).update(dados).eq("id", reg.id) : db.from(tabela).insert(dados);
     const {data: salvo, error} = await q.select().single();
     if (error) { botao.disabled = false; $("msg").textContent = /members_numero_unico/.test(error.message) ? "Este número de membro já está em uso. Confira a sua lista." : "Não foi possível salvar: " + error.message; return; }
+    if (k === "reconhecimento") await depoisDoReconhecimento(salvo);
     if (naIMCA) {
       try { await entrarEmBatismos(salvo); }
       catch (err) { alert("O membro foi salvo, mas não entrou na aba Batismos: " + err.message); }
@@ -690,6 +699,8 @@ async function relatorios(de, ate) {
   const [membros, convertidos, batismos, apresentacoes, visitantes, cultos, freq, movs] = await Promise.all([todos("members","full_name"), todos("novos_convertidos","nome"), todos("batismos","nome"), todos("apresentacoes_bebes","data_apresentacao"), todos("visitantes","nome"), todos("cultos","data_culto"), todos("frequencia","criado_em"), todos("movimentacao_membros","data_movimentacao")]);
   const dentro = v => !!v && v >= de && v <= ate;
   const nomeMembro = new Map(membros.map(m => [m.id, m.full_name]));
+  const ministeriais = await todos("reconhecimentos_ministeriais","criado_em").catch(() => []);
+  const doTipo = t => ministeriais.filter(r => r.tipo === t && dentro(r.data_certificado || r.data_consagracao)).map(r => [`${nomeMembro.get(r.membro_id) || "Sem nome"} (${r.cargo}${r.igreja_origem ? ", " + r.igreja_origem : ""})`, mostra(r.data_certificado || r.data_consagracao,"date")]);
   const ativosL = membros.filter(m => String(m.status || "").toLowerCase() === "ativo");
   const meses = new Set();
   for (let d = new Date(de + "T12:00:00"); d.toLocaleDateString("en-CA").slice(0,7) <= ate.slice(0,7) && meses.size < 1200; d.setMonth(d.getMonth() + 1, 1)) meses.add(d.toLocaleDateString("en-CA").slice(5,7));
@@ -703,6 +714,8 @@ async function relatorios(de, ate) {
     ["Membros que entraram (crescimento)", novosM.map(m => [m.full_name, mostra(m.data_membro,"date")])],
     ["Novos convertidos", convertidos.filter(r => dentro(r.data_conversao)).map(r => [r.nome, mostra(r.data_conversao,"date")])],
     ["Batismos", batismos.filter(r => dentro(r.data_batismo)).map(r => [r.nome, mostra(r.data_batismo,"date")])],
+    ["Reconhecimentos ministeriais (de outras igrejas)", doTipo("Reconhecimento")],
+    ["Consagrações realizadas pela IMCA", doTipo("Consagração")],
     ["Apresentações de crianças", apresentacoes.filter(r => dentro(r.data_apresentacao)).map(r => [r.nome, mostra(r.data_apresentacao,"date")])],
     ["Visitantes", visitantes.filter(r => dentro(r.data_visita)).map(r => [r.nome, mostra(r.data_visita,"date")])],
     ["Movimentação de membros", movs.filter(r => dentro(r.data_movimentacao)).map(r => [`${nomeMembro.get(r.membro_id) || "Sem nome"} (${r.tipo})`, mostra(r.data_movimentacao,"date")])],
@@ -734,7 +747,7 @@ async function listarArquivos(bucket, pasta = "") {
     if (data.length < 100) return achados;
   }
 }
-const ORDEM = ["agenda_series","cultos","members","membros","novos_convertidos","batismos","criancas","apresentacoes_bebes","visitantes","retornos_visitantes","agenda","ministerios","ministry_members","frequencia","acompanhamento_familiar","familia_membros","familia_atendimentos","visitas_pastorais","pedidos_oracao","oracao_historico","comunicados","devocionais","movimentacao_membros","documentos_emitidos"];
+const ORDEM = ["agenda_series","cultos","members","membros","novos_convertidos","batismos","criancas","apresentacoes_bebes","visitantes","retornos_visitantes","agenda","ministerios","ministry_members","reconhecimentos_ministeriais","frequencia","acompanhamento_familiar","familia_membros","familia_atendimentos","visitas_pastorais","pedidos_oracao","oracao_historico","comunicados","devocionais","movimentacao_membros","documentos_emitidos"];
 async function backup() {
   const msg = $("msg"), botao = $("btBackup");
   botao.disabled = true;
@@ -905,7 +918,7 @@ async function painelCrescimento() {
 }
 
 /* ===== Documentos (carteirinha PNG e certificados PDF) ===== */
-const MODELOS = ["carteirinha_com_foto","carteirinha_sem_foto","membro_feminino","membro_masculino","batismo_feminino","batismo_masculino","apresentacao_feminino","apresentacao_masculino"];
+const MODELOS = ["carteirinha_com_foto","carteirinha_sem_foto","membro_feminino","membro_masculino","batismo_feminino","batismo_masculino","apresentacao_feminino","apresentacao_masculino","reconhecimento","consagracao"];
 const dataBR = v => v ? v.split("-").reverse().join("/") : "";
 const extenso = v => new Date((v || hoje()) + "T12:00:00").toLocaleDateString("pt-BR", {day:"2-digit", month:"long", year:"numeric"});
 const hoje = () => new Date().toLocaleDateString("en-CA");
@@ -1262,7 +1275,7 @@ async function excluirMembro(id, botao) {
   const {data, error} = await db.from("members").delete().eq("id", id).select("id");
   if (error || !data?.length) {
     botao.disabled = false;
-    return alert(error?.code === "23503" ? `${nome} já tem presença, visita, família ou movimentação registrada, por isso não pode ser excluído. Mude a Situação para "inativo".` : "Não foi possível excluir: " + (error?.message || "sem permissão."));
+    return alert(error?.code === "23503" ? `${nome} já tem presença, visita, família, movimentação ou registro ministerial, por isso não pode ser excluído. Mude a Situação para "inativo".` : "Não foi possível excluir: " + (error?.message || "sem permissão."));
   }
   const {data: anexos} = await db.storage.from("documentos").list(`anexos/${id}`);
   if (anexos?.length) await db.storage.from("documentos").remove(anexos.map(a => `anexos/${id}/${a.name}`));
@@ -1638,7 +1651,7 @@ async function encerrarSerie(id) {
 async function telaHistorico() {
   const {data, error} = await db.from("historico_alteracoes").select("*").order("id", {ascending:false}).limit(500);
   if (error) return falha(error);
-  const nomes = {members:"Membro", novos_convertidos:"Novo convertido", batismos:"Batismo", apresentacoes_bebes:"Apresentação de bebê", visitantes:"Visitante", retornos_visitantes:"Retorno de visitante", cultos:"Culto", frequencia:"Frequência", agenda:"Agenda", agenda_series:"Programação fixa", ministerios:"Ministério", visitas_pastorais:"Visita pastoral", acompanhamento_familiar:"Família", familia_membros:"Pessoa da família", familia_atendimentos:"Atendimento à família", pedidos_oracao:"Pedido de oração", oracao_historico:"Acompanhamento de oração", comunicados:"Comunicado", devocionais:"Devocional", movimentacao_membros:"Movimentação", documentos_emitidos:"Documento", criancas:"Criança"};
+  const nomes = {reconhecimentos_ministeriais:"Reconhecimento ministerial", members:"Membro", novos_convertidos:"Novo convertido", batismos:"Batismo", apresentacoes_bebes:"Apresentação de bebê", visitantes:"Visitante", retornos_visitantes:"Retorno de visitante", cultos:"Culto", frequencia:"Frequência", agenda:"Agenda", agenda_series:"Programação fixa", ministerios:"Ministério", visitas_pastorais:"Visita pastoral", acompanhamento_familiar:"Família", familia_membros:"Pessoa da família", familia_atendimentos:"Atendimento à família", pedidos_oracao:"Pedido de oração", oracao_historico:"Acompanhamento de oração", comunicados:"Comunicado", devocionais:"Devocional", movimentacao_membros:"Movimentação", documentos_emitidos:"Documento", criancas:"Criança"};
   tela(`${voltar}<h2>Histórico de alterações</h2><p>Os 500 registros mais recentes.</p>
     <input placeholder="Pesquisar por nome ou quem alterou" oninput="const q=chaveNome(this.value);document.querySelectorAll('#hist tr').forEach(l=>l.style.display=chaveNome(l.textContent).includes(q)?'':'none')">
     <div class="area"><table><tbody id="hist">${data.map(h => `<tr><td><b>${esc(h.quem_nome)}</b> ${h.acao}: ${esc(nomes[h.tabela] || h.tabela)}${h.registro ? " – " + esc(h.registro) : ""}<br><small>${new Date(h.quando).toLocaleString("pt-BR")}${h.campos ? " • campos: " + esc(h.campos) : ""}</small></td></tr>`).join("") || "<tr><td>Nenhuma alteração registrada ainda.</td></tr>"}</tbody></table></div>`);
@@ -1675,6 +1688,152 @@ async function tirarDoMinisterio(vinculo, id) {
   const r = await db.from("ministry_members").delete().eq("id", vinculo);
   if (r.error) return alert("Não foi possível remover: " + r.error.message);
   telaMinisterio(id).catch(falha);
+}
+
+/* ===== Reconhecimento Ministerial e Consagração ===== */
+const NOME_CERT = t => t === "Consagração" ? "Certificado-de-Consagracao" : "Certificado-de-Reconhecimento-Ministerial";
+let ministeriais = [], pessoasMin = new Map();
+async function telaReconhecimento() {
+  tela("<p>Carregando...</p>");
+  const [regs, membros, ministerios] = await Promise.all([todos("reconhecimentos_ministeriais","criado_em"), todos("members","full_name"), todos("ministerios","nome").catch(() => [])]);
+  pessoasMin = new Map(membros.map(m => [m.id, m.full_name]));
+  refs = {"@membros":membros.map(m => [m.id, m.full_name]), "@ministerios":ministerios.map(m => [m.nome, m.nome])};
+  lista = ministeriais = regs.sort((a, b) => String(pessoasMin.get(a.membro_id)).localeCompare(String(pessoasMin.get(b.membro_id)), "pt-BR"));
+  const total = t => regs.filter(r => r.tipo === t).length;
+  tela(`${voltar}<h2>🎖️ Reconhecimento Ministerial</h2>
+    <p><b>${total("Reconhecimento")}</b> reconhecimento(s) de outras igrejas • <b>${total("Consagração")}</b> consagração(ões) pela IMCA</p>
+    <p>A pessoa precisa estar cadastrada em Membros. Cada registro fica no histórico dela.</p>
+    ${podeEditar("reconhecimento") ? `<button class="bt" onclick="editar('reconhecimento', null, {tipo:'Reconhecimento'})">Novo reconhecimento</button><button class="bt" onclick="editar('reconhecimento', null, {tipo:'Consagração', data_consagracao:hoje(), data_certificado:hoje()})">Registrar consagração</button><label class="bt sec" style="display:inline-block">📎 Importar certificados (ZIP ou PDFs)<input type="file" accept=".zip,application/pdf" multiple hidden onchange="importarCertificados(this)"></label>` : ""}
+    <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button><p class="msg" id="msgMin"></p>
+    <label>Tipo<select id="rmTipo" onchange="filtrarMin()"><option value="">Todos</option><option>Reconhecimento</option><option>Consagração</option></select></label>
+    <input id="rmBusca" placeholder="Pesquisar nome, cargo ou igreja" oninput="filtrarMin()">
+    <div class="area"><table><thead><tr><th>Nome</th><th>Cargo</th><th>Tipo</th><th>Igreja de origem</th><th>Consagração</th><th></th></tr></thead><tbody id="rmLinhas"></tbody></table></div>`);
+  filtrarMin();
+}
+function filtrarMin() {
+  const tipo = $("rmTipo").value, q = chaveNome($("rmBusca").value);
+  $("rmLinhas").innerHTML = ministeriais.filter(r => (!tipo || r.tipo === tipo) && chaveNome([pessoasMin.get(r.membro_id), r.cargo, r.igreja_origem, r.ministerio].join(" ")).includes(q)).map(r => `<tr><td>${esc(pessoasMin.get(r.membro_id))}</td><td>${esc(r.cargo)}</td><td>${esc(r.tipo)}</td><td>${esc(r.tipo === "Consagração" ? "IMCA" : r.igreja_origem)}</td><td>${mostra(r.data_consagracao,"date")}</td>
+    <td class="semimp"><button class="bt sec" onclick="editar('reconhecimento','${r.id}')">${podeEditar("reconhecimento") ? "Editar" : "Ver"}</button><button class="bt sec" onclick="verCertificado('${r.membro_id}','${r.tipo}')">Certificado anexado</button><button class="bt sec" onclick="gerarMinisterial('${r.id}', this)">Gerar certificado (PDF)</button>${podeEditar("reconhecimento") ? `<label class="bt sec" style="display:inline-block">Anexar<input type="file" accept="application/pdf,image/png,image/jpeg" hidden onchange="anexarCertificado('${r.membro_id}','${r.tipo}',this)"></label>` : ""}<button class="bt sec" onclick="historicoMinisterial('${r.membro_id}').catch(falha)">Histórico</button></td></tr>`).join("") || `<tr><td colspan="6">Nenhum registro encontrado.</td></tr>`;
+}
+async function certificadosDe(membro, tipo) {
+  const {data, error} = await db.storage.from("documentos").list(`anexos/${membro}`, {sortBy:{column:"name", order:"desc"}});
+  if (error) throw error;
+  return (data || []).filter(a => a.id !== null && a.name.includes(NOME_CERT(tipo)));
+}
+async function enviarCertificado(membro, tipo, arquivo) {
+  const ext = {"application/pdf":"pdf", "image/png":"png", "image/jpeg":"jpg"}[arquivo.type];
+  if (!ext || arquivo.size > 10e6) return {error:{message:"Use PDF, PNG ou JPG de até 10 MB."}};
+  return db.storage.from("documentos").upload(`anexos/${membro}/${Date.now()}_${NOME_CERT(tipo)}.${ext}`, arquivo, {contentType:arquivo.type});
+}
+async function anexarCertificado(membro, tipo, input) {
+  const a = input.files[0];
+  if (!a) return;
+  $("msgMin").textContent = "Enviando...";
+  const {error} = await enviarCertificado(membro, tipo, a);
+  $("msgMin").textContent = error ? "Não foi possível anexar: " + error.message : "✅ Certificado anexado ao cadastro de " + pessoasMin.get(membro) + ".";
+}
+async function verCertificado(membro, tipo) {
+  try {
+    const achados = await certificadosDe(membro, tipo);
+    if (!achados.length) return alert("Ainda não há certificado anexado. Use o botão Anexar.");
+    await abrirAnexo(membro, achados[0].name);
+  } catch (e) { alert("Não foi possível abrir: " + e.message); }
+}
+/* Gera o certificado sobre o modelo original (mesma letra e posição) */
+async function certificadoMinisterial(r, m) {
+  const cons = r.tipo === "Consagração";
+  const g = m.sexo === "Masculino" ? 0 : m.sexo === "Feminino" ? 1 : -1;
+  if (g < 0) throw new Error("Informe o sexo no cadastro do membro.");
+  if (!r.data_certificado) throw new Error("Informe a data do certificado da IMCA no registro.");
+  if (!cons && !r.igreja_origem) throw new Error("Informe a igreja de origem no registro.");
+  if (cons && !r.data_consagracao) throw new Error("Informe a data da consagração no registro.");
+  const por = dia => new Date(dia + "T12:00:00").toLocaleDateString("pt-BR", {day:"numeric", month:"long", year:"numeric"});
+  await Promise.all(['400 20px "Source Serif 4"','700 14px "Cormorant Garamond"'].map(f => document.fonts.load(f)));
+  const [c, x] = await tela2d(cons ? "consagracao" : "reconhecimento");
+  x.scale(c.width / 841.89, c.width / 841.89);
+  const inicio = [[`${["O servo","A serva"][g]} de Cristo `], [m.full_name, 1], [`, foi ${["consagrado","consagrada"][g]} à ${r.cargo} `]];
+  const partes = cons
+    ? [...inicio, [`pela Igreja Missionária Casa de Adoração na data de ${por(r.data_consagracao)}.`]]
+    : [...inicio, [`pela ${r.igreja_origem}${r.data_consagracao ? " na data de " + por(r.data_consagracao) : ""} e foi oficialmente ${["recebido","recebida"][g]} como ${r.cargo.toLocaleLowerCase("pt-BR")} por essa igreja.`]];
+  const o = {fonte:"Source Serif 4", tam:21.9, x:81, y:288, larg:691, linha:30};
+  while (paragrafo(x, partes, {...o, medir:true}) > 4 && o.tam > 14) { o.tam -= .5; o.linha -= .7; }
+  paragrafo(x, partes, o);
+  x.font = '700 14.8px "Cormorant Garamond"';
+  x.fillText(`Magé, ${extenso(r.data_certificado)}`, 190, 490.6, 180);
+  return c;
+}
+async function gerarMinisterial(id, botao) {
+  const aviso = $("msgMin"), r = ministeriais.find(x => x.id === id);
+  botao.disabled = true;
+  aviso.textContent = "Gerando o certificado...";
+  try {
+    const {data:m, error} = await db.from("members").select("*").eq("id", r.membro_id).single();
+    if (error) throw error;
+    const c = await certificadoMinisterial(r, m);
+    baixar(await gerarArquivo(c, "membro"), `${NOME_CERT(r.tipo)}_${m.full_name.replace(/[^\p{L}\p{N}]+/gu, "_")}.pdf`);
+    aviso.textContent = "✅ Certificado gerado.";
+  } catch (e) { aviso.textContent = "Não foi possível gerar: " + e.message; }
+  botao.disabled = false;
+}
+async function excluirReconhecimento(id, botao) {
+  if (!confirm("Excluir este registro feito errado? O cadastro do membro e os certificados anexados continuam.")) return;
+  botao.disabled = true;
+  const {data, error} = await db.from("reconhecimentos_ministeriais").delete().eq("id", id).select("id");
+  if (error || !data?.length) { botao.disabled = false; return alert("Não foi possível excluir" + (error ? ": " + error.message : ".")); }
+  abrir("reconhecimento");
+}
+/* Um PDF por pessoa, com o nome completo no nome do arquivo */
+async function importarCertificados(input) {
+  const aviso = $("msgMin"), entrada = [...input.files];
+  input.value = "";
+  try {
+    const itens = [];
+    for (const a of entrada) {
+      if (/\.zip$/i.test(a.name)) {
+        const zip = await JSZip.loadAsync(a);
+        for (const f of Object.values(zip.files)) if (!f.dir && /\.pdf$/i.test(f.name)) itens.push({nome:f.name.split("/").pop(), arquivo:new File([await f.async("blob")], "c.pdf", {type:"application/pdf"})});
+      } else itens.push({nome:a.name, arquivo:a});
+    }
+    const fora = [];
+    let feitos = 0, jaTinham = 0;
+    for (const [i, c] of itens.entries()) {
+      aviso.textContent = `Anexando ${i + 1} de ${itens.length}...`;
+      const nome = c.nome.replace(/\.[^.]+$/, "");
+      const ids = [...pessoasMin].filter(([, n]) => chaveNome(n) === chaveNome(nome)).map(p => p[0]);
+      const reg = ids.length === 1 && ministeriais.find(r => r.membro_id === ids[0]);
+      if (!reg) { fora.push(`${nome} (sem registro nesta aba)`); continue; }
+      if ((await certificadosDe(reg.membro_id, reg.tipo)).length) { jaTinham++; continue; }
+      const {error} = await enviarCertificado(reg.membro_id, reg.tipo, c.arquivo);
+      if (error) fora.push(`${nome} (${error.message})`); else feitos++;
+    }
+    aviso.textContent = `✅ ${feitos} certificado(s) anexado(s).${jaTinham ? ` ${jaTinham} já tinham.` : ""}${fora.length ? " Não anexados: " + fora.join("; ") : ""}`;
+  } catch (e) { aviso.textContent = "Não foi possível importar: " + e.message; }
+}
+/* Ao salvar: vincula ao ministério escolhido e pergunta antes de trocar o cargo do membro */
+async function depoisDoReconhecimento(r) {
+  if (r.ministerio) {
+    const [ministerios, vinculos] = await Promise.all([todos("ministerios","nome"), todos("ministry_members")]).catch(() => [[], []]);
+    const m = ministerios.find(x => x.nome === r.ministerio);
+    if (m && !vinculos.some(v => v.ministry_id === m.id && v.member_id === r.membro_id)) {
+      const {error} = await db.from("ministry_members").insert({ministry_id:m.id, member_id:r.membro_id, function_name:r.cargo, joined_at:r.data_certificado || null});
+      if (error) alert("Registro salvo, mas não foi possível vincular ao ministério: " + error.message);
+    }
+  }
+  const {data:m} = await db.from("members").select("full_name, cargo").eq("id", r.membro_id).single();
+  if (m && chaveNome(m.cargo) !== chaveNome(r.cargo) && confirm(`Trocar o cargo de ${m.full_name} no cadastro, de "${m.cargo || "vazio"}" para "${r.cargo}"?`)) {
+    const {error} = await db.from("members").update({cargo:r.cargo, updated_at:new Date().toISOString()}).eq("id", r.membro_id);
+    if (error) alert("Não foi possível trocar o cargo: " + error.message);
+  }
+}
+const linhaMin = r => `<tr><td>${mostra(r.data_certificado || r.data_consagracao,"date")}</td><td><b>${esc(r.tipo)}</b>: ${esc(r.cargo)}<br><small>${r.tipo === "Consagração" ? `IMCA • responsável: ${esc(r.consagrado_por)}` : `${esc(r.igreja_origem)}${r.data_consagracao ? " • consagrado(a) em " + mostra(r.data_consagracao,"date") : ""}`}${r.observacoes ? " • " + esc(r.observacoes) : ""}</small></td><td><button type="button" class="bt sec" onclick="verCertificado('${r.membro_id}','${r.tipo}')">Certificado</button></td></tr>`;
+async function historicoMinisterial(membro) {
+  tela("<p>Carregando...</p>");
+  const regs = (await todos("reconhecimentos_ministeriais","criado_em")).filter(r => r.membro_id === membro);
+  tela(`<button class="bt sec" onclick="abrir('reconhecimento')">Voltar</button><h2>Histórico ministerial de ${esc(pessoasMin.get(membro))}</h2><div class="area"><table><tbody>${regs.map(linhaMin).join("")}</tbody></table></div>`);
+}
+async function ministerialDoMembro(membro) {
+  const regs = (await todos("reconhecimentos_ministeriais","criado_em")).filter(r => r.membro_id === membro);
+  if (regs.length && $("f")) $("f").insertAdjacentHTML("afterend", `<h3>Cargos e documentos ministeriais</h3><div class="area"><table><tbody>${regs.map(linhaMin).join("")}</tbody></table></div>`);
 }
 
 /* ===== Central de certificados ===== */
@@ -1841,7 +2000,7 @@ async function telaModelos() {
   const {data, error} = await db.storage.from("modelos").list();
   if (error) return falha(error);
   const tem = new Set(data.map(a => a.name));
-  tela(`${voltar}<h2>Modelos dos documentos</h2><p>Selecione os 8 arquivos PNG de uma vez.</p>
+  tela(`${voltar}<h2>Modelos dos documentos</h2><p>Selecione um ou vários arquivos PNG, com os nomes abaixo.</p>
     ${podeEditar("modelos") ? `<input type="file" accept="image/png" multiple onchange="enviarModelos(this.files)">` : ""}
     <p class="msg" id="msg"></p>${MODELOS.map(n => `<p>${tem.has(n + ".png") ? "✅" : "⬜"} ${n}.png</p>`).join("")}`);
 }
