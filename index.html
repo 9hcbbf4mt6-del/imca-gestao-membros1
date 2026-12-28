@@ -292,7 +292,9 @@ function editar(k, id, previa, ficha) {
     else if (tipo === "area") campo = `<textarea name="${col}" rows="4" ${req}>${esc(v)}</textarea>`;
     else campo = `<input name="${col}" type="${tipo}" value="${esc(v)}" ${tipo === "date" ? 'min="1900-01-01" max="2100-12-31"' : tipo === "number" ? 'min="1" step="1"' : ""} ${req}>`;
     return `<label>${rotulo}${campo}</label>`;
-  }).join("")}${k === "membros" ? `<label>Foto${ficha?.foto ? ` (já veio da ficha; escolha outra só se quiser trocar)<img src="${URL.createObjectURL(ficha.foto)}" alt="Foto da ficha" style="display:block;max-width:140px;margin:6px 0">` : ""}<input type="file" name="foto" accept="image/jpeg,image/png"></label>` : ""}<button class="bt">Salvar</button><button type="button" class="bt sec" onclick="abrir('${k}')">Cancelar</button><p class="msg" id="msg"></p></form>`);
+  }).join("")}${k === "membros" ? `<label>Foto${ficha?.foto ? ` (já veio da ficha; escolha outra só se quiser trocar)<img src="${URL.createObjectURL(ficha.foto)}" alt="Foto da ficha" style="display:block;max-width:140px;margin:6px 0">` : ""}<input type="file" name="foto" accept="image/jpeg,image/png"></label>` : ""}<button class="bt">Salvar</button><button type="button" class="bt sec" onclick="abrir('${k}')">Voltar sem salvar</button><p class="msg" id="msg"></p></form>`);
+  // o mesmo botão no alto, para não precisar rolar até o fim
+  $("f").insertAdjacentHTML("beforebegin", `<button type="button" class="bt sec" onclick="abrir('${k}')">← Voltar sem salvar</button>`);
 
   if (!podeEditar(k)) {
     $("f").querySelectorAll("input,select,textarea").forEach(c => c.disabled = true);
@@ -1058,6 +1060,17 @@ async function mostrarFichaAnexada(area, id) {
     if (r.error) throw r.error;
     await mostrarArquivo(area, r.data, arquivo.name);
   } catch (e) { area.innerHTML = `<button type="button" class="bt sec" onclick="abrirAnexo('${id}','${esc(arquivo.name)}')">Abrir a ficha</button>`; }
+  if (!podeEditar("membros")) return;
+  const apagar = document.createElement("button");
+  apagar.type = "button"; apagar.className = "bt sec"; apagar.textContent = "🗑️ Apagar este anexo (arquivo errado)";
+  apagar.onclick = async () => {
+    if (!confirm("Apagar este anexo? Não dá para desfazer. O cadastro do membro não é apagado.")) return;
+    apagar.disabled = true;
+    const {data: apagados, error} = await db.storage.from("documentos").remove([`anexos/${id}/${arquivo.name}`]);
+    if (error || !apagados?.length) { apagar.disabled = false; return alert("Não foi possível apagar: " + (error?.message || "arquivo não encontrado ou sem permissão.")); }
+    await mostrarFichaAnexada(area, id);
+  };
+  area.prepend(apagar);
 }
 async function salvarNome(id, botao) {
   const quadro = $("sn_" + id), nome = quadro.querySelector(".nome").value.trim(), nasc = quadro.querySelector(".nasc").value, aviso = quadro.querySelector(".msg");
