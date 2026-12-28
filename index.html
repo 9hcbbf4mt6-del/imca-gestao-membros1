@@ -177,6 +177,7 @@ async function entrou() {
   const {data, error} = await db.from("profiles").select("role,active").eq("id", user.id).maybeSingle();
   $("login").hidden = true; $("app").hidden = false; $("btSair").hidden = false; $("btSenha").hidden = !!user.app_metadata?.trocar_senha;
   if (data?.active && data.role === "membro") return user.app_metadata?.trocar_senha ? telaTrocarSenha(user.email) : areaMembro();
+  if (data?.active && data.role === "acolhimento") return user.app_metadata?.trocar_senha ? telaTrocarSenha(user.email) : telaAcolhimento();
   perfil = data?.active && ["secretaria","administrativo","pastor"].includes(data.role) ? data.role : null;
   if (!perfil) return tela(`<p>${error ? esc(error.message) : "Esta conta não tem acesso da equipe."}</p>`);
   $("menu").hidden = false;
@@ -185,6 +186,30 @@ async function entrou() {
   inicio();
 }
 
+/* Acolhimento: só inclui novos convertidos, sem ver nenhum cadastro */
+function telaAcolhimento(aviso = "") {
+  $("menu").hidden = true;
+  tela(`<h2>🌱 Acolhimento: novo convertido</h2>${aviso ? `<p class="msg">${esc(aviso)}</p>` : ""}
+    <form id="fa">
+      <label>Nome<input name="nome" required autocomplete="off"></label>
+      <label>Telefone<input name="telefone" type="tel" autocomplete="off"></label>
+      <label>Data de nascimento<input name="data_nascimento" type="date" min="1900-01-01" max="2100-12-31"></label>
+      <label>Sexo<select name="sexo"><option value="">Selecione</option><option>Feminino</option><option>Masculino</option></select></label>
+      <label>Data da conversão<input name="data_conversao" type="date" value="${hoje()}"></label>
+      <label>Observações<textarea name="observacoes"></textarea></label>
+      <button class="bt">Cadastrar</button><p class="msg" id="msg"></p>
+    </form>`);
+  $("fa").onsubmit = async e => {
+    e.preventDefault();
+    const botao = e.target.querySelector(".bt"), dados = {};
+    for (const [campo, valor] of new FormData(e.target)) if (valor.trim()) dados[campo] = valor.trim();
+    if (!dados.nome) return $("msg").textContent = "Digite o nome.";
+    botao.disabled = true; $("msg").textContent = "Salvando...";
+    const {error} = await db.from("novos_convertidos").insert(dados);
+    if (error) { botao.disabled = false; return $("msg").textContent = "Não foi possível salvar: " + error.message; }
+    telaAcolhimento(`✅ ${dados.nome} cadastrado(a). Pode incluir o próximo.`);
+  };
+}
 const GRUPOS = [
   
   ["Cultos e agenda", "#fff3dc", ["cultos","frequencia","agenda","ministerios"]],
