@@ -424,6 +424,44 @@ for (const evento of ["input", "focusin", "change"]) document.addEventListener(e
   if (evento === "change" && r.ok) campo.value = r.texto;
   avisarFone(campo);
 });
+/* CEP: consulta o ViaCEP (gratuito) e preenche só os campos que estão vazios. Só o CEP é enviado. */
+async function buscarCep(campo) {
+  const n = campo.value.replace(/\D/g, "");
+  let area = campo.nextElementSibling;
+  if (!area?.classList.contains("aviso-cep")) {
+    area = document.createElement("small");
+    area.className = "aviso-cep";
+    area.style.cssText = "display:block;margin-top:4px;font-weight:600";
+    campo.after(area);
+  }
+  const dizer = (texto, bom) => { area.style.color = bom ? "#15803d" : "#b91c1c"; area.textContent = texto; };
+  if (n.length !== 8) { delete campo.dataset.cep; return dizer(n ? "⚠️ O CEP tem 8 números." : ""); }
+  campo.value = n.slice(0, 5) + "-" + n.slice(5);
+  if (campo.dataset.cep === n) return;
+  campo.dataset.cep = n;
+  dizer("Buscando endereço...", true);
+  let r;
+  try {
+    const resp = await fetch(`https://viacep.com.br/ws/${n}/json/`, {signal: AbortSignal.timeout(8000)});
+    if (!resp.ok) throw new Error();
+    r = await resp.json();
+  } catch {
+    delete campo.dataset.cep;
+    return dizer("⚠️ Não foi possível consultar o CEP agora. Preencha à mão.");
+  }
+  if (campo.dataset.cep !== n) return; // o CEP mudou enquanto buscava
+  if (r.erro) return dizer("⚠️ CEP não encontrado. Confira os números.");
+  const f = campo.form, mantidos = [];
+  for (const [nome, valor] of [["address", r.logradouro], ["bairro", r.bairro], ["municipio", r.localidade]]) {
+    const c = f?.elements[nome];
+    if (!c || !valor) continue;
+    if (!c.value.trim() || c.value === c.dataset.auto) c.value = c.dataset.auto = valor;
+    else if (!c.value.toLowerCase().includes(valor.toLowerCase())) mantidos.push(valor);
+  }
+  dizer(`✅ ${[r.logradouro, r.bairro, `${r.localidade}/${r.uf}`].filter(Boolean).join(", ")}` +
+    (mantidos.length ? " • Os campos já preenchidos não foram alterados." : " • Acrescente o número no endereço."), true);
+}
+document.addEventListener("input", e => { if (e.target.matches?.('input[name="cep"]')) buscarCep(e.target); });
 const chaveEnvio = (id, assunto) => `wa:${hoje()}:${assunto}:${id}`;
 const jaAberto = k => { try { return !!localStorage.getItem(k); } catch { return false; } };
 
