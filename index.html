@@ -66,7 +66,7 @@ label.opcao input{width:auto;margin:0}
 .lado{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}.lado>form{flex:1 1 340px;min-width:0}.ficha-lado{flex:1 1 420px;min-width:0}
 @media(min-width:820px){.ficha-lado{position:sticky;top:8px;max-height:calc(100vh - 100px);overflow:auto}}
 @media print{.ficha-lado{display:none}}
-#folha{display:none}@media print{.semimp{display:none!important}body.so-folha>*:not(#folha){display:none!important}body.so-folha #folha{display:block}#folha img{display:block;width:100%;max-height:100vh;object-fit:contain;break-inside:avoid;break-after:page}#folha img:last-child{break-after:auto}}
+#folha{display:none}@media print{td .bt{display:inline!important}.semimp{display:none!important}body.so-folha>*:not(#folha){display:none!important}body.so-folha #folha{display:block}#folha img{display:block;width:100%;max-height:100vh;object-fit:contain;break-inside:avoid;break-after:page}#folha img:last-child{break-after:auto}}
 @media print{header,#menu,.bt:not(td .bt),input,label{display:none!important}td .bt{border:0;background:none;padding:0;color:#000}}
 .calendario{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 14px}.calendario em{font-style:normal;font-weight:700;text-align:center;font-size:12px}.dia{border:1px solid #e3e8f0;border-radius:8px;min-height:62px;padding:4px;font-size:11px;overflow:hidden}.dia.hoje{border:2px solid #c49a42}.dia span{display:block;background:#fff3dc;border-radius:4px;padding:1px 3px;margin-top:2px;overflow-wrap:anywhere}.cancelado{text-decoration:line-through;opacity:.55}
 .barras{display:flex;gap:3px;align-items:flex-end;margin-bottom:12px}.barras div{flex:1;min-width:0;text-align:center;font-size:10px}.barras i{display:block;background:#c49a42;border-radius:3px 3px 0 0;min-height:2px}.barras b,.barras small{display:block;overflow:hidden}@media print{.barras i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
@@ -241,7 +241,7 @@ async function abrir(k) {
     if (k === "membros") lista.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity) || 0);
     if (k === "cultos") lista.reverse();
     selecionados.clear();
-    tela(`${voltar}<h2>${M[k][1]}</h2>${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
+    tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Departamentos por idade</button>` : ""}${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
       <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="filtrar('${k}',this.value)">
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
@@ -1091,6 +1091,28 @@ async function excluirMembro(id, botao) {
   buscaCache = null;
   alert("Cadastro excluído.");
   abrir("membros");
+}
+/* Departamentos separados sozinhos pela idade e pelo sexo do cadastro */
+const DEPARTAMENTOS = [
+  ["🧑 Adolescentes (13 a 17 anos)", (i) => i >= 13 && i <= 17],
+  ["🔥 Jovens (18 a 29 anos)", (i) => i >= 18 && i <= 29],
+  ["🌸 Departamento de mulheres (30 anos ou mais)", (i, s) => i >= 30 && s === "Feminino"],
+  ["🛡️ Departamento de homens (30 anos ou mais)", (i, s) => i >= 30 && s === "Masculino"]
+];
+function idadeDe(nascimento) {
+  const h = hoje(), n = String(nascimento);
+  return Number(h.slice(0,4)) - Number(n.slice(0,4)) - (h.slice(5) < n.slice(5,10) ? 1 : 0);
+}
+async function telaDepartamentos() {
+  tela("<p>Carregando...</p>");
+  lista = await todos("members","full_name");
+  const ativosM = lista.filter(m => !semNome(m) && String(m.status || "").toLowerCase() === "ativo");
+  const grupos = DEPARTAMENTOS.map(([titulo, cabe]) => [titulo, ativosM.filter(m => m.birth_date && cabe(idadeDe(m.birth_date), m.sexo))]);
+  const incompletos = ativosM.filter(m => !m.birth_date || (idadeDe(m.birth_date) >= 30 && !["Feminino","Masculino"].includes(m.sexo)));
+  if (incompletos.length) grupos.push(["⚠️ Falta data de nascimento ou sexo (toque no nome para completar)", incompletos]);
+  tela(`<button class="bt sec" onclick="abrir('ministerios')">Voltar</button><button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+    <h2>Departamentos</h2><p>Atualizam sozinhos conforme a idade de cada membro ativo.</p>
+    ${grupos.map(([titulo, itens]) => `<h3>${titulo}: ${itens.length}</h3>${itens.length ? `<div class="area"><table><tbody>${itens.map(m => `<tr><td><button class="bt sec" onclick="editar('membros','${m.id}')">${esc(m.full_name)}</button></td><td>${m.birth_date ? idadeDe(m.birth_date) + " anos" : "sem data"}</td><td>${esc(m.phone || "")}</td></tr>`).join("")}</tbody></table></div>` : "<p>Ninguém neste grupo ainda.</p>"}`).join("")}`);
 }
 async function salvarNome(id, botao) {
   const quadro = $("sn_" + id), nome = quadro.querySelector(".nome").value.trim(), nasc = quadro.querySelector(".nasc").value, aviso = quadro.querySelector(".msg");
