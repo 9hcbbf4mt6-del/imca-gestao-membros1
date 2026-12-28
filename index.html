@@ -137,9 +137,9 @@ let perfil = null, lista = [], refs = {};
 const SN = "simnao";
 const M = {
   membros: ["👥","Membros","members","full_name",[["numero","Número de membro","number"],["full_name","Nome completo","text",1],["phone","Telefone","tel"],["birth_date","Nascimento","date"],["sexo","Sexo",["Feminino","Masculino"],1],["cargo","Cargo atual","text"],["status","Situação",["ativo","inativo"],1],["data_membro","Membro desde","date"],["cpf","CPF","text"],["naturalidade","Natural do estado","text"],["nacionalidade","Nacionalidade","text"],["nome_pai","Nome do pai","text"],["nome_mae","Nome da mãe","text"],["marital_status","Estado civil",["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)","União estável","Mora junto"]],["data_uniao","Data da união","date"],["nome_conjuge","Nome do cônjuge","text"],["profissao","Profissão","text"],["escolaridade","Escolaridade","text"],["address","Endereço","text"],["bairro","Bairro","text"],["municipio","Município","text"],["cep","CEP","text"],["email","E-mail","email"],["data_batismo","Data do batismo","date"],["came_from_other_church","Veio de outra igreja?",SN],["previous_church","Igreja anterior","text"],["had_role","Já exerceu cargo?",SN],["previous_role","Cargo anterior","text"],["notes","Observações","area"]]],
-  convertidos: ["🌱","Novos convertidos","novos_convertidos","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_conversao","Data da conversão","date"],["acompanhado","Em acompanhamento?",SN],["observacoes","Observações","area"]]],
+  convertidos: ["🌱","Novos convertidos","novos_convertidos","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_nascimento","Data de nascimento","date"],["sexo","Sexo",["Feminino","Masculino"]],["data_conversao","Data da conversão","date"],["acompanhado","Em acompanhamento?",SN],["observacoes","Observações","area"]]],
   batismos: ["💧","Batismos","batismos","nome",[["nome","Nome","text",1],["sexo","Sexo",["Feminino","Masculino"],1],["data_batismo","Data do batismo","date"],["observacoes","Observações","area"]]],
-  visitantes: ["🤝","Visitantes","visitantes","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_visita","Data da visita","date"],["retornou","Retornou?",SN],["quer_acompanhamento","Deseja acompanhamento?",SN],["encaminhado_pastor","Encaminhar ao Pastor?",SN],["observacoes","Observações","area"]]],
+  visitantes: ["🤝","Visitantes","visitantes","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_nascimento","Data de nascimento","date"],["sexo","Sexo",["Feminino","Masculino"]],["data_visita","Data da visita","date"],["retornou","Retornou?",SN],["quer_acompanhamento","Deseja acompanhamento?",SN],["encaminhado_pastor","Encaminhar ao Pastor?",SN],["observacoes","Observações","area"]]],
   apresentacoes: ["👶","Apresentação de bebês","apresentacoes_bebes","data_apresentacao",[["nome","Nome do bebê","text",1],["sexo","Sexo",["Feminino","Masculino"],1],["data_nascimento","Nascimento","date",1],["nome_mae","Nome da mãe","text"],["nome_pai","Nome do pai","text"],["data_apresentacao","Data da apresentação","date",1],["observacoes","Observações","area"]]],
   criancas: ["🧒","Crianças","criancas","nome",[["nome","Nome da criança","text",1],["data_nascimento","Data de nascimento","date",1],["nome_pai","Nome do pai","@pessoa"],["nome_mae","Nome da mãe","@pessoa"]]],
   cultos: ["🕊️","Cultos","cultos","data_culto",[["titulo","Culto","text",1],["data_culto","Data e hora","datetime-local",1],["descricao","Descrição","area"]]],
@@ -241,7 +241,7 @@ async function abrir(k) {
     if (k === "membros") lista.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity) || 0);
     if (k === "cultos") lista.reverse();
     selecionados.clear();
-    tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Departamentos por idade</button>` : ""}${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
+    tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Departamentos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
       <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="filtrar('${k}',this.value)">
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
@@ -1103,16 +1103,54 @@ function idadeDe(nascimento) {
   const h = hoje(), n = String(nascimento);
   return Number(h.slice(0,4)) - Number(n.slice(0,4)) - (h.slice(5) < n.slice(5,10) ? 1 : 0);
 }
-async function telaDepartamentos() {
+const ORIGENS = {
+  membros: {titulo:"Membros", tabela:"members", nome:"full_name", tel:"phone", nasc:"birth_date", voltar:"ministerios", quem:m => !semNome(m) && String(m.status || "").toLowerCase() === "ativo"},
+  convertidos: {titulo:"Novos convertidos", tabela:"novos_convertidos", nome:"nome", tel:"telefone", nasc:"data_nascimento", voltar:"convertidos", quem:() => true},
+  visitantes: {titulo:"Visitantes", tabela:"visitantes", nome:"nome", tel:"telefone", nasc:"data_nascimento", voltar:"visitantes", quem:() => true}
+};
+let relatorioDep = null;
+async function telaDepartamentos(origem = "membros") {
+  const o = ORIGENS[origem];
   tela("<p>Carregando...</p>");
-  lista = await todos("members","full_name");
-  const ativosM = lista.filter(m => !semNome(m) && String(m.status || "").toLowerCase() === "ativo");
-  const grupos = DEPARTAMENTOS.map(([titulo, cabe]) => [titulo, ativosM.filter(m => m.birth_date && cabe(idadeDe(m.birth_date), m.sexo))]);
-  const incompletos = ativosM.filter(m => !m.birth_date || (idadeDe(m.birth_date) >= 30 && !["Feminino","Masculino"].includes(m.sexo)));
+  lista = await todos(o.tabela, o.nome);
+  const pessoas = lista.filter(o.quem);
+  const grupos = DEPARTAMENTOS.map(([titulo, cabe]) => [titulo, pessoas.filter(m => m[o.nasc] && cabe(idadeDe(m[o.nasc]), m.sexo))]);
+  const incompletos = pessoas.filter(m => !m[o.nasc] || (idadeDe(m[o.nasc]) >= 30 && !["Feminino","Masculino"].includes(m.sexo)));
   if (incompletos.length) grupos.push(["⚠️ Falta data de nascimento ou sexo (toque no nome para completar)", incompletos]);
-  tela(`<button class="bt sec" onclick="abrir('ministerios')">Voltar</button><button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
-    <h2>Departamentos</h2><p>Atualizam sozinhos conforme a idade de cada membro ativo.</p>
-    ${grupos.map(([titulo, itens]) => `<h3>${titulo}: ${itens.length}</h3>${itens.length ? `<div class="area"><table><tbody>${itens.map(m => `<tr><td><button class="bt sec" onclick="editar('membros','${m.id}')">${esc(m.full_name)}</button></td><td>${m.birth_date ? idadeDe(m.birth_date) + " anos" : "sem data"}</td><td>${esc(m.phone || "")}</td></tr>`).join("")}</tbody></table></div>` : "<p>Ninguém neste grupo ainda.</p>"}`).join("")}`);
+  relatorioDep = {o, grupos};
+  tela(`<button class="bt sec" onclick="abrir('${o.voltar}')">Voltar</button><button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+    <h2>${o.titulo} por grupo</h2><p>Separação automática pela idade e pelo sexo do cadastro.</p>
+    ${grupos.map(([titulo, itens], n) => `<h3>${titulo}: ${itens.length}</h3>${itens.length ? `<div class="area"><table><tbody>${itens.map(m => `<tr><td><button class="bt sec" onclick="editar('${o.voltar === "ministerios" ? "membros" : o.voltar}','${m.id}')">${esc(m[o.nome])}</button></td><td>${m[o.nasc] ? idadeDe(m[o.nasc]) + " anos" : "sem data"}</td><td>${esc(m[o.tel] || "")}</td></tr>`).join("")}</tbody></table></div>
+      <button class="bt sec" onclick="baixarRelatorioDep(${n})">⬇️ Baixar este grupo</button>` : "<p>Ninguém neste grupo ainda.</p>"}`).join("")}
+    <h3>Relatório completo</h3><button class="bt" onclick="baixarRelatorioDep()">⬇️ Baixar relatório com nomes e telefones</button>`);
+}
+/* PDF com nome e telefone, de um grupo ou de todos */
+function baixarRelatorioDep(n) {
+  const {o, grupos} = relatorioDep, escolhidos = n === undefined ? grupos : [grupos[n]];
+  const limpo = t => t.replace(/[^\p{L}\p{N} ().,-]/gu, "").replace(/\(toque.*\)/, "").trim();
+  const pdf = new jspdf.jsPDF({unit:"mm", format:"a4"});
+  let y = 18;
+  const linha = (texto, tamanho, negrito, x = 14, avanca = 7) => {
+    if (y > 282) { pdf.addPage(); y = 18; }
+    pdf.setFont("helvetica", negrito ? "bold" : "normal"); pdf.setFontSize(tamanho);
+    pdf.text(String(texto), x, y);
+    y += avanca;
+  };
+  linha("Igreja Missionária Casa de Adoração", 14, true);
+  linha(`${o.titulo} por grupo - ${mostra(hoje(),"date")}`, 11, false, 14, 10);
+  for (const [titulo, itens] of escolhidos) {
+    if (y > 265) { pdf.addPage(); y = 18; }
+    linha(`${limpo(titulo)}: ${itens.length}`, 12, true);
+    for (const m of itens) {
+      const partes = pdf.splitTextToSize(String(m[o.nome] || ""), 125);
+      if (y + partes.length * 5 > 282) { pdf.addPage(); y = 18; }
+      pdf.setFont("helvetica", "normal"); pdf.setFontSize(11);
+      pdf.text(partes, 16, y); pdf.text(String(m[o.tel] || "sem telefone"), 148, y);
+      y += Math.max(6, partes.length * 5 + 1);
+    }
+    y += 5;
+  }
+  baixar(pdf.output("blob"), `${o.titulo.replace(/ /g,"_")}_${n === undefined ? "grupos" : limpo(grupos[n][0]).split(" (")[0].replace(/ /g,"_")}_${hoje()}.pdf`);
 }
 async function salvarNome(id, botao) {
   const quadro = $("sn_" + id), nome = quadro.querySelector(".nome").value.trim(), nasc = quadro.querySelector(".nasc").value, aviso = quadro.querySelector(".msg");
