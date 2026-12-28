@@ -63,6 +63,9 @@ nav span{display:block;font-size:22px}
 label.opcao{display:flex;align-items:center;gap:8px}
 label.opcao input{width:auto;margin:0}
 .conta{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.lado{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}.lado>form{flex:1 1 340px;min-width:0}.ficha-lado{flex:1 1 420px;min-width:0}
+@media(min-width:820px){.ficha-lado{position:sticky;top:8px;max-height:calc(100vh - 100px);overflow:auto}}
+@media print{.ficha-lado{display:none}}
 #folha{display:none}@media print{.semimp{display:none!important}body.so-folha>*:not(#folha){display:none!important}body.so-folha #folha{display:block}#folha img{display:block;width:100%;max-height:100vh;object-fit:contain;break-inside:avoid;break-after:page}#folha img:last-child{break-after:auto}}
 @media print{header,#menu,.bt:not(td .bt),input,label{display:none!important}td .bt{border:0;background:none;padding:0;color:#000}}
 .calendario{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 14px}.calendario em{font-style:normal;font-weight:700;text-align:center;font-size:12px}.dia{border:1px solid #e3e8f0;border-radius:8px;min-height:62px;padding:4px;font-size:11px;overflow:hidden}.dia.hoje{border:2px solid #c49a42}.dia span{display:block;background:#fff3dc;border-radius:4px;padding:1px 3px;margin-top:2px;overflow-wrap:anywhere}.cancelado{text-decoration:line-through;opacity:.55}
@@ -295,9 +298,15 @@ function editar(k, id, previa, ficha) {
     $("f").querySelectorAll("input,select,textarea").forEach(c => c.disabled = true);
     $("f").querySelector(".bt:not(.sec)").remove();
   }
-  if (k === "membros" && reg) {
-    $("f").insertAdjacentHTML("afterend", `<h3>Ficha anexada</h3><div id="fichaDoMembro"><p>Carregando a ficha...</p></div>`);
-    mostrarFichaAnexada($("fichaDoMembro"), reg.id).catch(() => {});
+  if (k === "membros" && (reg || ficha)) {
+    // formulário de um lado e a ficha do outro (no celular, um embaixo do outro)
+    const lado = document.createElement("div"), coluna = document.createElement("div");
+    lado.className = "lado"; coluna.className = "ficha-lado";
+    coluna.innerHTML = `<h3>${reg ? "Ficha anexada" : "Ficha enviada"}</h3><div id="fichaDoMembro"><p>Carregando a ficha...</p></div>`;
+    $("f").before(lado);
+    lado.append($("f"), coluna);
+    if (reg) mostrarFichaAnexada($("fichaDoMembro"), reg.id).catch(() => {});
+    else mostrarArquivo($("fichaDoMembro"), ficha, ficha.name).catch(() => { $("fichaDoMembro").innerHTML = "<p>Não foi possível mostrar a ficha.</p>"; });
   }
   $("f").onsubmit = async e => {
     e.preventDefault();
@@ -1033,6 +1042,13 @@ async function telaSemNome() {
     await mostrarFichaAnexada(area, m.id);
   }
 }
+async function mostrarArquivo(area, dados, nome) {
+  let ficha;
+  if (/\.pdf$/i.test(nome)) ficha = await paginaComoImagem(dados, nome);
+  else { ficha = new Image(); ficha.src = URL.createObjectURL(dados); ficha.alt = "Ficha"; }
+  ficha.style.cssText = "display:block;width:100%;max-width:700px;height:auto;margin:8px 0;border:1px solid #dbe1ea";
+  area.replaceChildren(ficha);
+}
 async function mostrarFichaAnexada(area, id) {
   const {data} = await db.storage.from("documentos").list(`anexos/${id}`);
   const arquivo = data?.filter(a => a.name.includes("Ficha-de-cadastro")).sort((a, b) => b.name.localeCompare(a.name))[0];
@@ -1040,11 +1056,7 @@ async function mostrarFichaAnexada(area, id) {
   try {
     const r = await db.storage.from("documentos").download(`anexos/${id}/${arquivo.name}`);
     if (r.error) throw r.error;
-    let ficha;
-    if (/\.pdf$/i.test(arquivo.name)) ficha = await paginaComoImagem(r.data, arquivo.name);
-    else { ficha = new Image(); ficha.src = URL.createObjectURL(r.data); ficha.alt = "Ficha"; }
-    ficha.style.cssText = "display:block;width:100%;max-width:700px;height:auto;margin:8px 0;border:1px solid #dbe1ea";
-    area.replaceChildren(ficha);
+    await mostrarArquivo(area, r.data, arquivo.name);
   } catch (e) { area.innerHTML = `<button type="button" class="bt sec" onclick="abrirAnexo('${id}','${esc(arquivo.name)}')">Abrir a ficha</button>`; }
 }
 async function salvarNome(id, botao) {
@@ -1811,7 +1823,6 @@ async function fichaPdf(input) {
     try { provisorio = "Ficha sem nome " + proximoSemNome(await todos("members","full_name")); } catch (e) { return aviso.textContent = e.message; }
     editar("membros", null, {full_name:provisorio}, a);
     $("msg").textContent = "Imagem não é lida automaticamente. Troque o nome agora ou salve assim e complete depois em Fichas. A ficha será anexada ao salvar.";
-    $("msg").insertAdjacentHTML("afterend", `<img src="${URL.createObjectURL(a)}" alt="Ficha enviada" style="display:block;width:100%;margin-top:10px">`);
     return;
   }
   aviso.textContent = "Lendo a ficha...";
