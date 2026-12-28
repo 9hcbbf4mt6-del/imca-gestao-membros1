@@ -313,9 +313,12 @@ function editar(k, id, previa, ficha) {
     if (reg) mostrarFichaAnexada($("fichaDoMembro"), reg.id).catch(() => {});
     else mostrarArquivo($("fichaDoMembro"), ficha, ficha.name).catch(() => { $("fichaDoMembro").innerHTML = "<p>Não foi possível mostrar a ficha.</p>"; });
   }
+  if (k === "membros" && podeEditar(k)) marcaBatismo(reg);
   $("f").onsubmit = async e => {
     e.preventDefault();
     if (!podeEditar(k)) return;
+    const batizadoAqui = e.target.elements.na_imca, naIMCA = batizadoAqui?.checked && !batizadoAqui.disabled;
+    if (naIMCA && (!e.target.elements.data_batismo.value || !e.target.elements.sexo.value)) return $("msg").textContent = "Para o batismo, preencha a Data do batismo e o Sexo.";
     const dados = {};
     for (const [col, , tipo] of campos) {
       const v = e.target.elements[col].value.trim();
@@ -328,6 +331,10 @@ function editar(k, id, previa, ficha) {
     const q = reg ? db.from(tabela).update(dados).eq("id", reg.id) : db.from(tabela).insert(dados);
     const {data: salvo, error} = await q.select().single();
     if (error) { botao.disabled = false; $("msg").textContent = /members_numero_unico/.test(error.message) ? "Este número de membro já está em uso. Confira a sua lista." : "Não foi possível salvar: " + error.message; return; }
+    if (naIMCA) {
+      try { await entrarEmBatismos(salvo); }
+      catch (err) { alert("O membro foi salvo, mas não entrou na aba Batismos: " + err.message); }
+    }
     if (ficha && !reg) {
       const {error: semAnexo} = await db.storage.from("documentos").upload(`anexos/${salvo.id}/${Date.now()}_Ficha-de-cadastro.${extFicha(ficha)}`, ficha, {contentType:ficha.type});
       if (semAnexo) alert("Cadastro salvo, mas a ficha não foi anexada. Anexe pelo botão Anexos.");
@@ -1151,6 +1158,25 @@ function baixarRelatorioDep(n) {
     y += 5;
   }
   baixar(pdf.output("blob"), `${o.titulo.replace(/ /g,"_")}_${n === undefined ? "grupos" : limpo(grupos[n][0]).split(" (")[0].replace(/ /g,"_")}_${hoje()}.pdf`);
+}
+/* Batizado na nossa igreja: um só cadastro coloca também na aba Batismos */
+function marcaBatismo(reg) {
+  const data = $("f").elements.data_batismo;
+  if (!data) return;
+  data.closest("label").insertAdjacentHTML("afterend", `<label class="opcao"><input type="checkbox" name="na_imca"> <span>💧 Batizado na nossa igreja (colocar também na aba Batismos)</span></label>`);
+  if (!reg) return;
+  const caixa = $("f").elements.na_imca;
+  todos("batismos","nome").then(lst => {
+    if (!lst.some(b => chaveNome(b.nome) === chaveNome(reg.full_name))) return;
+    caixa.checked = caixa.disabled = true;
+    caixa.nextElementSibling.textContent = "✅ Já está na aba Batismos";
+  }).catch(() => {});
+}
+async function entrarEmBatismos(m) {
+  const lst = await todos("batismos","nome");
+  if (lst.some(b => chaveNome(b.nome) === chaveNome(m.full_name))) return;
+  const {error} = await db.from("batismos").insert({nome:m.full_name, sexo:m.sexo, data_batismo:m.data_batismo});
+  if (error) throw error;
 }
 async function salvarNome(id, botao) {
   const quadro = $("sn_" + id), nome = quadro.querySelector(".nome").value.trim(), nasc = quadro.querySelector(".nasc").value, aviso = quadro.querySelector(".msg");
