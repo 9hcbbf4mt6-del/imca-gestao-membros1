@@ -295,6 +295,10 @@ function editar(k, id, previa, ficha) {
     $("f").querySelectorAll("input,select,textarea").forEach(c => c.disabled = true);
     $("f").querySelector(".bt:not(.sec)").remove();
   }
+  if (k === "membros" && reg) {
+    $("f").insertAdjacentHTML("afterend", `<h3>Ficha anexada</h3><div id="fichaDoMembro"><p>Carregando a ficha...</p></div>`);
+    mostrarFichaAnexada($("fichaDoMembro"), reg.id).catch(() => {});
+  }
   $("f").onsubmit = async e => {
     e.preventDefault();
     if (!podeEditar(k)) return;
@@ -1020,20 +1024,28 @@ async function telaSemNome() {
   const faltam = lista.filter(semNome).sort((a, b) => a.full_name.localeCompare(b.full_name, "pt-BR", {numeric:true}));
   tela(`<button class="bt sec" onclick="telaFichas().catch(falha)">Voltar</button><h2>Fichas sem nome (${faltam.length})</h2>
     ${faltam.map(m => `<div id="sn_${m.id}" style="border:1px solid #dbe1ea;border-radius:12px;padding:12px;margin-bottom:12px"><b>${esc(m.full_name)}</b>
-      <div class="previa"><p>Carregando a ficha...</p></div>
-      <label>Nome completo<input class="nome" autocomplete="off"></label><label>Nascimento<input class="nasc" type="date" min="1900-01-01" max="2100-12-31" value="${m.birth_date || ""}"></label>
-      <button class="bt" onclick="salvarNome('${m.id}', this)">Salvar nome</button><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha completa</button><p class="msg"></p></div>`).join("") || "<p>Todas as fichas já têm nome.</p>"}`);
+<label>Nome completo<input class="nome" autocomplete="off"></label><label>Nascimento<input class="nasc" type="date" min="1900-01-01" max="2100-12-31" value="${m.birth_date || ""}"></label>
+      <button class="bt" onclick="salvarNome('${m.id}', this)">Salvar nome</button><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha completa</button><p class="msg"></p><div class="previa"><p>Carregando a ficha...</p></div></div>`).join("") || "<p>Todas as fichas já têm nome.</p>"}`);
   if (!podeEditar("fichas")) $("app").querySelectorAll('[onclick^="salvarNome"]').forEach(b => b.remove());
   for (const m of faltam) {
     const area = $("sn_" + m.id)?.querySelector(".previa");
     if (!area) return;
-    const {data} = await db.storage.from("documentos").list(`anexos/${m.id}`);
-    const arquivo = data?.find(a => a.name.includes("Ficha-de-cadastro"));
-    if (!arquivo) { area.innerHTML = "<p>Sem arquivo anexado.</p>"; continue; }
-    if (/\.pdf$/i.test(arquivo.name)) { area.innerHTML = `<button class="bt sec" onclick="abrirAnexo('${m.id}','${esc(arquivo.name)}')">Abrir a ficha (PDF)</button>`; continue; }
-    const r = await db.storage.from("documentos").download(`anexos/${m.id}/${arquivo.name}`);
-    area.innerHTML = r.error ? "<p>Não foi possível abrir a ficha.</p>" : `<img src="${URL.createObjectURL(r.data)}" alt="Ficha" style="display:block;width:100%;max-width:600px;margin:8px 0">`;
+    await mostrarFichaAnexada(area, m.id);
   }
+}
+async function mostrarFichaAnexada(area, id) {
+  const {data} = await db.storage.from("documentos").list(`anexos/${id}`);
+  const arquivo = data?.filter(a => a.name.includes("Ficha-de-cadastro")).sort((a, b) => b.name.localeCompare(a.name))[0];
+  if (!arquivo) { area.innerHTML = "<p>Nenhuma ficha anexada.</p>"; return; }
+  try {
+    const r = await db.storage.from("documentos").download(`anexos/${id}/${arquivo.name}`);
+    if (r.error) throw r.error;
+    let ficha;
+    if (/\.pdf$/i.test(arquivo.name)) ficha = await paginaComoImagem(r.data, arquivo.name);
+    else { ficha = new Image(); ficha.src = URL.createObjectURL(r.data); ficha.alt = "Ficha"; }
+    ficha.style.cssText = "display:block;width:100%;max-width:700px;height:auto;margin:8px 0;border:1px solid #dbe1ea";
+    area.replaceChildren(ficha);
+  } catch (e) { area.innerHTML = `<button type="button" class="bt sec" onclick="abrirAnexo('${id}','${esc(arquivo.name)}')">Abrir a ficha</button>`; }
 }
 async function salvarNome(id, botao) {
   const quadro = $("sn_" + id), nome = quadro.querySelector(".nome").value.trim(), nasc = quadro.querySelector(".nasc").value, aviso = quadro.querySelector(".msg");
@@ -1722,7 +1734,35 @@ async function fichasEmLote(arquivos) {
       <td><input class="tel" type="tel" value="${esc(f.phone || "")}" style="min-width:10em"></td>
       <td><select class="sexo"><option value="">-</option><option>Feminino</option><option>Masculino</option></select></td>
       <td class="res">${esc(f.problema)}</td></tr>`).join("")}</tbody></table></div>
-    <button class="bt" onclick="salvarLote(this)">Cadastrar marcados</button><p class="msg" id="msg"></p>`);
+    <button class="bt" onclick="salvarLote(this)">Cadastrar marcados</button><p class="msg" id="msg"></p>
+    <h3>Fichas para conferir</h3><div id="previas"></div>`);
+  mostrarPrevias();
+}
+/* Mostra cada ficha do lote, com o nome e o nascimento logo acima, sem precisar abrir o arquivo */
+async function mostrarPrevias() {
+  const area = $("previas");
+  for (const [i, f] of lote.entries()) {
+    if (!area.isConnected) return;
+    if (f.a.size > 10e6) continue;
+    const quadro = document.createElement("div");
+    quadro.style.cssText = "border:1px solid #dbe1ea;border-radius:12px;padding:10px;margin-bottom:12px";
+    quadro.innerHTML = `<b>${i + 1}. ${esc(f.a.name)}</b><label>Nome completo<input class="p-nome" autocomplete="off"></label><label>Nascimento<input class="p-nasc" type="date" min="1900-01-01" max="2100-12-31"></label>`;
+    area.append(quadro);
+    // o que for digitado aqui vale para a linha da tabela, e vice-versa
+    for (const [aqui, la] of [[".p-nome", ".nome"], [".p-nasc", ".nasc"]]) {
+      const x = quadro.querySelector(aqui), y = $("l" + i).querySelector(la);
+      x.value = y.value;
+      x.oninput = () => y.value = x.value;
+      y.addEventListener("input", () => x.value = y.value);
+    }
+    try {
+      let ficha;
+      if (fichaImagem(f.a)) { ficha = new Image(); ficha.src = URL.createObjectURL(f.a); ficha.alt = "Ficha"; }
+      else ficha = await paginaComoImagem(f.a, f.a.name);
+      ficha.style.cssText = "display:block;width:100%;max-width:700px;height:auto;margin-top:8px";
+      quadro.append(ficha);
+    } catch (e) { quadro.insertAdjacentHTML("beforeend", "<p>Não foi possível mostrar esta ficha.</p>"); }
+  }
 }
 async function salvarLote(botao) {
   botao.disabled = true;
