@@ -269,7 +269,7 @@ async function abrir(k) {
     if (k === "membros") lista.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity) || 0);
     if (k === "cultos") lista.reverse();
     selecionados.clear();
-    tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Grupos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label> <label class="bt sec" style="display:inline-block">🖼️ Importar fotos (ZIP ou imagens)<input type="file" accept=".zip,image/jpeg,image/png" multiple hidden onchange="importarFotos(this)"></label><p class="msg" id="msgFotos"></p><p class="msg" id="avisoPdf"></p>` : ""}
+    tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Grupos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📎 Anexar documentos organizados (ZIP)<input type="file" accept=".zip" hidden onchange="importarDocumentos(this)"></label><p class="msg" id="msgDocs"></p>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label> <label class="bt sec" style="display:inline-block">🖼️ Importar fotos (ZIP ou imagens)<input type="file" accept=".zip,image/jpeg,image/png" multiple hidden onchange="importarFotos(this)"></label><p class="msg" id="msgFotos"></p><p class="msg" id="avisoPdf"></p>` : ""}
       <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="filtrar('${k}',this.value)">
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
@@ -2379,13 +2379,52 @@ async function telaAnexos(id) {
   const {data, error} = await db.storage.from("documentos").list(pasta, {sortBy:{column:"name", order:"desc"}});
   if (error) return falha(error);
   tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Anexos de ${esc(m.full_name)}</h2>
-    <label>Tipo de documento<select id="tipoAnexo">${["Ficha de cadastro","Certidão de casamento","Certificado de batismo","Outro"].map(t => `<option>${t}</option>`).join("")}</select></label>
+    <label>Tipo de documento<select id="tipoAnexo">${["Ficha de cadastro","Certidão de casamento","Certificado de batismo","Documento pessoal","Outro"].map(t => `<option>${t}</option>`).join("")}</select></label>
     <label>Arquivo (PDF ou foto, até 10 MB)<input type="file" id="arqAnexo" accept="application/pdf,image/jpeg,image/png"></label>
     <button class="bt" onclick="anexar('${id}', this)">Anexar</button><p class="msg" id="msg"></p>
     <div class="area"><table>${data.filter(a => a.id).map(a => `<tr><td>${esc(a.name.replace(/^\d+_/, "").replaceAll("-", " "))}<br><small>${new Date(a.created_at).toLocaleDateString("pt-BR")}</small></td>
       <td><button class="bt sec" onclick="abrirAnexo('${id}','${esc(a.name)}')">Baixar</button><button class="bt" onclick="recortarFoto('${id}','${esc(a.name)}')">Usar foto</button><button class="bt sec" onclick="apagarAnexo('${id}','${esc(a.name)}')">Apagar</button></td></tr>`).join("") || "<tr><td>Nenhum anexo.</td></tr>"}</table></div>`);
   if (!podeEditar("membros")) $("app").querySelectorAll('label, [onclick^="anexar"], [onclick^="apagarAnexo"], [onclick^="recortarFoto"]').forEach(x => x.remove());
 }
+/* ZIP com uma pasta por pessoa (nome completo) e os documentos dentro. Só anexa em quem já é membro; não cria cadastro. */
+async function importarDocumentos(input) {
+  const aviso = $("msgDocs"), arquivo = input.files[0];
+  input.value = "";
+  if (!arquivo) return;
+  const limpo = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-");
+  let feitos = 0, repetidos = 0;
+  const semCadastro = new Set(), erros = [];
+  try {
+    aviso.textContent = "Abrindo o arquivo...";
+    const zip = await JSZip.loadAsync(arquivo);
+    const membros = await todos("members","full_name"), ja = new Map();
+    const itens = Object.values(zip.files).filter(f => !f.dir && /\.(pdf|jpe?g|png)$/i.test(f.name) && f.name.includes("/"));
+    if (!itens.length) return aviso.textContent = "Não encontrei pastas com documentos neste ZIP.";
+    for (const [i, f] of itens.entries()) {
+      aviso.textContent = `Anexando ${i + 1} de ${itens.length}... não feche esta tela.`;
+      const [pasta, nomeArq] = f.name.split("/").slice(-2);
+      const achados = membros.filter(m => chaveNome(m.full_name) === chaveNome(pasta));
+      if (achados.length !== 1) { semCadastro.add(pasta); continue; }
+      const id = achados[0].id, ext = nomeArq.split(".").pop().toLowerCase().replace("jpeg", "jpg");
+      const tipo = limpo(nomeArq.replace(/\.[^.]+$/, "").replace(/ \d+$/, ""));
+      if (!ja.has(id)) {
+        const {data, error} = await db.storage.from("documentos").list(`anexos/${id}`);
+        if (error) throw error;
+        ja.set(id, (data || []).map(a => ({nome:a.name, tam:a.metadata?.size})));
+      }
+      const blob = await f.async("blob");
+      if (ja.get(id).some(a => a.tam === blob.size)) { repetidos++; continue; }
+      const mime = {pdf:"application/pdf", jpg:"image/jpeg", png:"image/png"}[ext];
+      const destino = `${Date.now()}_${tipo}.${ext}`;
+      const {error} = await db.storage.from("documentos").upload(`anexos/${id}/${destino}`, new File([blob], destino, {type:mime}), {contentType:mime});
+      if (error) erros.push(`${pasta} (${error.message})`);
+      else { feitos++; ja.get(id).push({nome:destino, tam:blob.size}); }
+    }
+    aviso.textContent = `✅ ${feitos} documento(s) anexado(s).` + (repetidos ? ` ${repetidos} já estavam anexados.` : "") +
+      (semCadastro.size ? ` Sem cadastro em Membros (não anexados): ${[...semCadastro].join(", ")}.` : "") + (erros.length ? ` Falharam: ${erros.join("; ")}.` : "");
+  } catch (e) { aviso.textContent = `Parou depois de ${feitos} documento(s): ${e.message}. Pode escolher o mesmo arquivo de novo.`; }
+}
+
 async function anexar(id, botao) {
   const a = $("arqAnexo").files[0];
   const ext = {"application/pdf":"pdf", "image/jpeg":"jpg", "image/png":"png"}[a?.type];
