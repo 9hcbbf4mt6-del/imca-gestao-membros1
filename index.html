@@ -1004,6 +1004,7 @@ async function telaFichas() {
     ${Object.entries(FICHAS).map(([t, f]) => `<h3>${f.titulo} em branco</h3>
       <label>${tem(t) ? "Trocar a ficha" : "Envie aqui a ficha em branco (PDF), uma única vez"}<input type="file" accept="application/pdf" onchange="guardarFicha('${t}', this)"></label><p class="msg" id="msg_${t}"></p>
       ${tem(t) ? `<button class="bt sec" onclick="baixarFicha('${t}')">Baixar ${f.titulo.toLowerCase()}</button><div id="zap_${t}"></div>` : ""}`).join("")}
+    <button class="bt" onclick="telaSemNome().catch(falha)">📝 Completar nomes das fichas</button>
     <h3>Buscar fichas cadastradas por período</h3>
     <div><label style="display:block">De<input type="date" id="fbDe" value="${hoje().slice(0,8)}01"></label><label style="display:block">Até<input type="date" id="fbAte" value="${hoje()}"></label></div>
     <button class="bt" onclick="buscarFichas().catch(falha)">🔎 Buscar</button>
@@ -1012,6 +1013,38 @@ async function telaFichas() {
     <label class="bt sec" style="display:inline-block">📄 Cadastrar fichas (PDF, PNG ou JPG)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>`);
   if (!podeEditar("fichas")) $("app").querySelectorAll("label:has(input[type=file])").forEach(l => l.remove());
   for (const [t, f] of Object.entries(FICHAS)) if (tem(t)) envioZap($("zap_" + t), {caminho:`envios/ficha/${f.arquivo}`, nome:f.nome, telefone:"", texto:f.texto});
+}
+async function telaSemNome() {
+  tela("<p>Carregando...</p>");
+  lista = await todos("members","full_name");
+  const faltam = lista.filter(semNome).sort((a, b) => a.full_name.localeCompare(b.full_name, "pt-BR", {numeric:true}));
+  tela(`<button class="bt sec" onclick="telaFichas().catch(falha)">Voltar</button><h2>Fichas sem nome (${faltam.length})</h2>
+    ${faltam.map(m => `<div id="sn_${m.id}" style="border:1px solid #dbe1ea;border-radius:12px;padding:12px;margin-bottom:12px"><b>${esc(m.full_name)}</b>
+      <div class="previa"><p>Carregando a ficha...</p></div>
+      <label>Nome completo<input class="nome" autocomplete="off"></label><label>Nascimento<input class="nasc" type="date" min="1900-01-01" max="2100-12-31" value="${m.birth_date || ""}"></label>
+      <button class="bt" onclick="salvarNome('${m.id}', this)">Salvar nome</button><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha completa</button><p class="msg"></p></div>`).join("") || "<p>Todas as fichas já têm nome.</p>"}`);
+  if (!podeEditar("fichas")) $("app").querySelectorAll('[onclick^="salvarNome"]').forEach(b => b.remove());
+  for (const m of faltam) {
+    const area = $("sn_" + m.id)?.querySelector(".previa");
+    if (!area) return;
+    const {data} = await db.storage.from("documentos").list(`anexos/${m.id}`);
+    const arquivo = data?.find(a => a.name.includes("Ficha-de-cadastro"));
+    if (!arquivo) { area.innerHTML = "<p>Sem arquivo anexado.</p>"; continue; }
+    if (/\.pdf$/i.test(arquivo.name)) { area.innerHTML = `<button class="bt sec" onclick="abrirAnexo('${m.id}','${esc(arquivo.name)}')">Abrir a ficha (PDF)</button>`; continue; }
+    const r = await db.storage.from("documentos").download(`anexos/${m.id}/${arquivo.name}`);
+    area.innerHTML = r.error ? "<p>Não foi possível abrir a ficha.</p>" : `<img src="${URL.createObjectURL(r.data)}" alt="Ficha" style="display:block;width:100%;max-width:600px;margin:8px 0">`;
+  }
+}
+async function salvarNome(id, botao) {
+  const quadro = $("sn_" + id), nome = quadro.querySelector(".nome").value.trim(), nasc = quadro.querySelector(".nasc").value, aviso = quadro.querySelector(".msg");
+  if (!nome) return aviso.textContent = "Digite o nome.";
+  if (lista.some(m => m.id !== id && chaveNome(m.full_name) === chaveNome(nome)) && !confirm("Já existe um membro com esse nome. Salvar assim mesmo?")) return;
+  botao.disabled = true;
+  const dados = {full_name:nome, updated_at:new Date().toISOString()};
+  if (nasc) dados.birth_date = nasc;
+  const {error} = await db.from("members").update(dados).eq("id", id);
+  if (error) { botao.disabled = false; return aviso.textContent = "Não foi possível salvar: " + error.message; }
+  quadro.innerHTML = `<p>✅ ${esc(nome)}</p>`;
 }
 async function buscarFichas(de, ate) {
   de = de || $("fbDe").value; ate = ate || $("fbAte").value;
@@ -1043,7 +1076,7 @@ async function baixarFicha(t) {
 async function telaFrequencia(cultoId) {
   const [cultos, membros, convertidos] = await Promise.all([todos("cultos","data_culto"), todos("members","full_name"), todos("novos_convertidos","nome")]);
   cultos.sort((a, b) => String(b.data_culto).localeCompare(String(a.data_culto)));
-  const ativos = membros.filter(m => String(m.status || "").toLowerCase() === "ativo");
+  const ativos = membros.filter(m => !semNome(m) && String(m.status || "").toLowerCase() === "ativo");
   const caixa = (col, id, nome) => `<label class="opcao"><input type="checkbox" class="presenca" data-col="${col}" value="${id}" onchange="contarPresenca()"> ${esc(nome)}</label>`;
   if (!cultos.length) return tela(`${voltar}<h2>Frequência</h2><p>Cadastre primeiro o culto.</p><button class="bt" onclick="editar('cultos')">Novo culto</button>`);
   const atual = cultos.some(c => c.id === cultoId) ? cultoId : cultos[0].id;
@@ -1334,7 +1367,7 @@ const TIPOS_DOC = {carteirinha:"Carteirinha", membro:"Certificado de membro", ba
 let docsCentral = [];
 async function telaCertificados() {
   const [membros, batismos, apresentacoes] = await Promise.all([todos("members","full_name"), todos("batismos","nome"), todos("apresentacoes_bebes","data_apresentacao")]);
-  const ativosL = membros.filter(m => String(m.status || "").toLowerCase() === "ativo");
+  const ativosL = membros.filter(m => !semNome(m) && String(m.status || "").toLowerCase() === "ativo");
   const batizados = new Set(batismos.map(b => chaveNome(b.nome)));
   docsCentral = [
     ...ativosL.flatMap(m => [{tipo:"carteirinha", k:"membros", r:m}, {tipo:"membro", k:"membros", r:m}]),
@@ -1666,6 +1699,8 @@ async function dadosDaFicha(arquivo) {
 }
 const chaveNome = n => (n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 let lote = [];
+const semNome = m => /^Ficha sem nome \d+$/.test(m.full_name || "");
+const proximoSemNome = membros => 1 + Math.max(0, ...membros.filter(semNome).map(m => +m.full_name.match(/\d+$/)[0]));
 const fichaImagem = a => /^image\/(png|jpeg)$/.test(a.type);
 const extFicha = a => ({"image/png":"png", "image/jpeg":"jpg"})[a.type] || "pdf";
 async function fichasEmLote(arquivos) {
@@ -1673,12 +1708,12 @@ async function fichasEmLote(arquivos) {
   for (const [i, a] of arquivos.entries()) {
     $("avisoPdf").textContent = `Lendo ficha ${i + 1} de ${arquivos.length}...`;
     let achados = {}, problema = a.size > 10e6 ? "Arquivo passa de 10 MB" : "";
-    if (!problema && fichaImagem(a)) problema = "Imagem: toque na miniatura e digite";
+    if (!problema && fichaImagem(a)) problema = "Imagem: digite o nome agora ou depois";
     else if (!problema) try { achados = await dadosDaFicha(a); } catch (e) { problema = "Não foi possível abrir o PDF"; }
     lote.push({a, problema, ...achados, achados});
   }
   tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Conferir fichas (${lote.length})</h2>
-    <p>Confira cada linha. Complete o que faltou e desmarque o que não quiser cadastrar.</p>
+    <p>Confira cada linha. Sem nome, a ficha é guardada como "Ficha sem nome" e você completa depois em Fichas. Desmarque o que não quiser cadastrar.</p>
     <div class="area"><table><thead><tr><th>Cadastrar</th><th>Arquivo</th><th>Número</th><th>Nome completo</th><th>Nascimento</th><th>Telefone</th><th>Sexo</th><th>Resultado</th></tr></thead><tbody>${lote.map((f, i) => `<tr id="l${i}">
       <td><input type="checkbox" class="caixa marcar" ${f.a.size > 10e6 ? "disabled" : "checked"}></td><td><small>${esc(f.a.name)}</small>${fichaImagem(f.a) ? `<br><a href="${URL.createObjectURL(f.a)}" target="_blank"><img src="${URL.createObjectURL(f.a)}" alt="Abrir ficha" style="max-width:90px"></a>` : f.a.foto ? `<br><img src="${URL.createObjectURL(f.a.foto)}" alt="" style="max-width:60px">` : "<br><small>sem foto</small>"}</td>
       <td><input class="num" type="number" min="1" step="1" style="width:6em"></td>
@@ -1698,9 +1733,8 @@ async function salvarLote(botao) {
       const tr = $("l" + i), v = c => tr.querySelector(c).value.trim(), res = tr.querySelector(".res"), marca = tr.querySelector(".marcar");
       if (!marca.checked) continue;
       $("msg").textContent = `Salvando ${i + 1} de ${lote.length}...`;
-      const nome = v(".nome");
-      if (!nome) { res.textContent = "Falta o nome"; pendentes++; continue; }
-      const igual = existentes.find(m => chaveNome(m.full_name) === chaveNome(nome) && (!m.birth_date || !v(".nasc") || m.birth_date === v(".nasc")));
+      const nome = v(".nome") || "Ficha sem nome " + proximoSemNome(existentes);
+      const igual = v(".nome") && existentes.find(m => chaveNome(m.full_name) === chaveNome(nome) && (!m.birth_date || !v(".nasc") || m.birth_date === v(".nasc")));
       if (igual) { res.textContent = "Já cadastrado, não foi repetido"; marca.checked = false; continue; }
       const dados = {...f.achados, full_name:nome, status:"ativo", cargo:"Membro"};
       delete dados.birth_date; delete dados.phone;
@@ -1719,7 +1753,7 @@ async function salvarLote(botao) {
         if (!erroFoto) ({error: erroFoto} = await db.from("members").update({photo_url:caminho}).eq("id", salvo.id));
         semFoto = !!erroFoto;
       }
-      res.textContent = semFoto ? "Cadastrado, mas a foto não foi salva" : semAnexo ? "Cadastrado, mas a ficha não foi anexada" : "✅ Cadastrado";
+      res.textContent = semFoto ? "Cadastrado, mas a foto não foi salva" : semAnexo ? "Cadastrado, mas a ficha não foi anexada" : (v(".nome") ? "✅ Cadastrado" : "✅ Guardada como " + nome);
     }
     $("msg").textContent = `${feitos} cadastrado(s).${pendentes ? ` ${pendentes} com pendência: corrija e clique de novo.` : ""}`;
   } catch (e) { $("msg").textContent = "Parou por um erro: " + e.message; }
@@ -1733,8 +1767,10 @@ async function fichaPdf(input) {
   const aviso = $("avisoPdf");
   if (a.size > 10e6) return aviso.textContent = "O arquivo passa de 10 MB.";
   if (fichaImagem(a)) {
-    editar("membros", null, {}, a);
-    $("msg").textContent = "Imagem não é lida automaticamente. Digite os dados olhando a ficha abaixo. Ela será anexada ao salvar.";
+    let provisorio;
+    try { provisorio = "Ficha sem nome " + proximoSemNome(await todos("members","full_name")); } catch (e) { return aviso.textContent = e.message; }
+    editar("membros", null, {full_name:provisorio}, a);
+    $("msg").textContent = "Imagem não é lida automaticamente. Troque o nome agora ou salve assim e complete depois em Fichas. A ficha será anexada ao salvar.";
     $("msg").insertAdjacentHTML("afterend", `<img src="${URL.createObjectURL(a)}" alt="Ficha enviada" style="display:block;width:100%;margin-top:10px">`);
     return;
   }
