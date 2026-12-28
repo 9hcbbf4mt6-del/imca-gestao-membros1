@@ -230,7 +230,7 @@ async function abrir(k) {
     if (k === "membros") lista.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity) || 0);
     if (k === "cultos") lista.reverse();
     selecionados.clear();
-    tela(`${voltar}<h2>${M[k][1]}</h2>${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF (uma ou várias)<input type="file" accept="application/pdf" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
+    tela(`${voltar}<h2>${M[k][1]}</h2>${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>` : ""}
       <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="filtrar('${k}',this.value)">
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
@@ -303,7 +303,7 @@ function editar(k, id, previa, ficha) {
     const {data: salvo, error} = await q.select().single();
     if (error) { botao.disabled = false; $("msg").textContent = /members_numero_unico/.test(error.message) ? "Este número de membro já está em uso. Confira a sua lista." : "Não foi possível salvar: " + error.message; return; }
     if (ficha && !reg) {
-      const {error: semAnexo} = await db.storage.from("documentos").upload(`anexos/${salvo.id}/${Date.now()}_Ficha-de-cadastro.pdf`, ficha, {contentType:"application/pdf"});
+      const {error: semAnexo} = await db.storage.from("documentos").upload(`anexos/${salvo.id}/${Date.now()}_Ficha-de-cadastro.${extFicha(ficha)}`, ficha, {contentType:ficha.type});
       if (semAnexo) alert("Cadastro salvo, mas a ficha não foi anexada. Anexe pelo botão Anexos.");
     }
     const foto = e.target.elements.foto?.files[0] || (!reg && ficha?.foto);
@@ -1000,7 +1000,7 @@ async function telaFichas() {
       ${tem(t) ? `<button class="bt sec" onclick="baixarFicha('${t}')">Baixar ${f.titulo.toLowerCase()}</button><div id="zap_${t}"></div>` : ""}`).join("")}
     <h3>Cadastrar fichas de membro preenchidas</h3>
     <p>Salve as fichas recebidas no computador e escolha uma ou várias.</p>
-    <label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF<input type="file" accept="application/pdf" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>`);
+    <label class="bt sec" style="display:inline-block">📄 Cadastrar fichas (PDF, PNG ou JPG)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>`);
   if (!podeEditar("fichas")) $("app").querySelectorAll("label").forEach(l => l.remove());
   for (const [t, f] of Object.entries(FICHAS)) if (tem(t)) envioZap($("zap_" + t), {caminho:`envios/ficha/${f.arquivo}`, nome:f.nome, telefone:"", texto:f.texto});
 }
@@ -1625,18 +1625,21 @@ async function dadosDaFicha(arquivo) {
 }
 const chaveNome = n => (n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 let lote = [];
+const fichaImagem = a => /^image\/(png|jpeg)$/.test(a.type);
+const extFicha = a => ({"image/png":"png", "image/jpeg":"jpg"})[a.type] || "pdf";
 async function fichasEmLote(arquivos) {
   lote = [];
   for (const [i, a] of arquivos.entries()) {
     $("avisoPdf").textContent = `Lendo ficha ${i + 1} de ${arquivos.length}...`;
     let achados = {}, problema = a.size > 10e6 ? "Arquivo passa de 10 MB" : "";
-    if (!problema) try { achados = await dadosDaFicha(a); } catch (e) { problema = "Não foi possível abrir o PDF"; }
+    if (!problema && fichaImagem(a)) problema = "Imagem: toque na miniatura e digite";
+    else if (!problema) try { achados = await dadosDaFicha(a); } catch (e) { problema = "Não foi possível abrir o PDF"; }
     lote.push({a, problema, ...achados, achados});
   }
   tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Conferir fichas (${lote.length})</h2>
     <p>Confira cada linha. Complete o que faltou e desmarque o que não quiser cadastrar.</p>
     <div class="area"><table><thead><tr><th>Cadastrar</th><th>Arquivo</th><th>Número</th><th>Nome completo</th><th>Nascimento</th><th>Telefone</th><th>Sexo</th><th>Resultado</th></tr></thead><tbody>${lote.map((f, i) => `<tr id="l${i}">
-      <td><input type="checkbox" class="caixa marcar" ${f.a.size > 10e6 ? "disabled" : "checked"}></td><td><small>${esc(f.a.name)}</small>${f.a.foto ? `<br><img src="${URL.createObjectURL(f.a.foto)}" alt="" style="max-width:60px">` : "<br><small>sem foto</small>"}</td>
+      <td><input type="checkbox" class="caixa marcar" ${f.a.size > 10e6 ? "disabled" : "checked"}></td><td><small>${esc(f.a.name)}</small>${fichaImagem(f.a) ? `<br><a href="${URL.createObjectURL(f.a)}" target="_blank"><img src="${URL.createObjectURL(f.a)}" alt="Abrir ficha" style="max-width:90px"></a>` : f.a.foto ? `<br><img src="${URL.createObjectURL(f.a.foto)}" alt="" style="max-width:60px">` : "<br><small>sem foto</small>"}</td>
       <td><input class="num" type="number" min="1" step="1" style="width:6em"></td>
       <td><input class="nome" value="${esc(f.full_name || "")}" style="min-width:14em"></td>
       <td><input class="nasc" type="date" min="1900-01-01" max="2100-12-31" value="${f.birth_date || ""}"></td>
@@ -1667,7 +1670,7 @@ async function salvarLote(botao) {
       const {data: salvo, error} = await db.from("members").insert(dados).select().single();
       if (error) { res.textContent = /members_numero_unico/.test(error.message) ? "Número já em uso" : error.message; pendentes++; continue; }
       existentes.push(salvo); feitos++; marca.checked = false; marca.disabled = true;
-      const {error: semAnexo} = await db.storage.from("documentos").upload(`anexos/${salvo.id}/${Date.now()}_Ficha-de-cadastro.pdf`, f.a, {contentType:"application/pdf"});
+      const {error: semAnexo} = await db.storage.from("documentos").upload(`anexos/${salvo.id}/${Date.now()}_Ficha-de-cadastro.${extFicha(f.a)}`, f.a, {contentType:f.a.type});
       let semFoto = false;
       if (f.a.foto) {
         const caminho = `${salvo.id}.jpg`;
@@ -1688,6 +1691,12 @@ async function fichaPdf(input) {
   if (input.files.length > 1) return fichasEmLote([...input.files]);
   const aviso = $("avisoPdf");
   if (a.size > 10e6) return aviso.textContent = "O arquivo passa de 10 MB.";
+  if (fichaImagem(a)) {
+    editar("membros", null, {}, a);
+    $("msg").textContent = "Imagem não é lida automaticamente. Digite os dados olhando a ficha abaixo. Ela será anexada ao salvar.";
+    $("msg").insertAdjacentHTML("afterend", `<img src="${URL.createObjectURL(a)}" alt="Ficha enviada" style="display:block;width:100%;margin-top:10px">`);
+    return;
+  }
   aviso.textContent = "Lendo a ficha...";
   try {
     const achados = await dadosDaFicha(a);
