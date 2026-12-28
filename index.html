@@ -363,6 +363,7 @@ function editar(k, id, previa, ficha) {
     $("f").querySelector(".bt:not(.sec)").remove();
   }
   if (k === "reconhecimento" && reg && perfil === "administrativo") $("f").insertAdjacentHTML("beforeend", `<button type="button" class="bt sec" style="color:#b91c1c;border-color:#b91c1c;margin-top:18px" onclick="excluirReconhecimento('${reg.id}', this)">🗑️ Excluir registro feito errado</button>`);
+  if (k === "apresentacoes" && reg && perfil === "administrativo") $("f").insertAdjacentHTML("beforeend", `<button type="button" class="bt sec" style="color:#b91c1c;border-color:#b91c1c;margin-top:18px" onclick="excluirApresentacao('${reg.id}', this)">🗑️ Excluir registro</button>`);
   if (k === "membros" && reg) ministerialDoMembro(reg.id).catch(() => {});
   if (k === "membros" && reg && perfil === "administrativo") {
     $("f").insertAdjacentHTML("beforeend", `<button type="button" class="bt sec" style="color:#b91c1c;border-color:#b91c1c;margin-top:18px" onclick="excluirMembro('${reg.id}', this)">🗑️ Excluir cadastro feito errado</button>`);
@@ -1788,6 +1789,14 @@ async function gerarMinisterial(id, botao) {
     aviso.textContent = "✅ Certificado gerado.";
   } catch (e) { aviso.textContent = "Não foi possível gerar: " + e.message; }
   botao.disabled = false;
+}
+async function excluirApresentacao(id, botao) {
+  const r = lista.find(x => x.id === id);
+  if (!confirm(`Excluir a apresentação de ${r?.nome || "este bebê"}? Não dá para desfazer.`)) return;
+  botao.disabled = true;
+  const {data, error} = await db.from("apresentacoes_bebes").delete().eq("id", id).select("id");
+  if (error || !data?.length) { botao.disabled = false; return alert("Não foi possível excluir" + (error ? ": " + error.message : ".")); }
+  abrir("apresentacoes");
 }
 async function excluirReconhecimento(id, botao) {
   if (!confirm("Excluir este registro feito errado? O cadastro do membro e os certificados anexados continuam.")) return;
