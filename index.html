@@ -300,6 +300,9 @@ function editar(k, id, previa, ficha) {
     $("f").querySelectorAll("input,select,textarea").forEach(c => c.disabled = true);
     $("f").querySelector(".bt:not(.sec)").remove();
   }
+  if (k === "membros" && reg && perfil === "administrativo") {
+    $("f").insertAdjacentHTML("beforeend", `<button type="button" class="bt sec" style="color:#b91c1c;border-color:#b91c1c;margin-top:18px" onclick="excluirMembro('${reg.id}', this)">🗑️ Excluir cadastro feito errado</button>`);
+  }
   if (k === "membros" && (reg || ficha)) {
     // formulário de um lado e a ficha do outro (no celular, um embaixo do outro)
     const lado = document.createElement("div"), coluna = document.createElement("div");
@@ -1036,7 +1039,7 @@ async function telaSemNome() {
   tela(`<button class="bt sec" onclick="telaFichas().catch(falha)">Voltar</button><h2>Fichas sem nome (${faltam.length})</h2>
     ${faltam.map(m => `<div id="sn_${m.id}" style="border:1px solid #dbe1ea;border-radius:12px;padding:12px;margin-bottom:12px"><b>${esc(m.full_name)}</b>
 <label>Nome completo<input class="nome" autocomplete="off"></label><label>Nascimento<input class="nasc" type="date" min="1900-01-01" max="2100-12-31" value="${m.birth_date || ""}"></label>
-      <button class="bt" onclick="salvarNome('${m.id}', this)">Salvar nome</button><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha completa</button><p class="msg"></p><div class="previa"><p>Carregando a ficha...</p></div></div>`).join("") || "<p>Todas as fichas já têm nome.</p>"}`);
+      <button class="bt" onclick="salvarNome('${m.id}', this)">Salvar nome</button><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha completa</button>${perfil === "administrativo" ? `<button class="bt sec" style="color:#b91c1c" onclick="excluirMembro('${m.id}', this)">🗑️ Excluir cadastro</button>` : ""}<p class="msg"></p><div class="previa"><p>Carregando a ficha...</p></div></div>`).join("") || "<p>Todas as fichas já têm nome.</p>"}`);
   if (!podeEditar("fichas")) $("app").querySelectorAll('[onclick^="salvarNome"]').forEach(b => b.remove());
   for (const m of faltam) {
     const area = $("sn_" + m.id)?.querySelector(".previa");
@@ -1071,6 +1074,23 @@ async function mostrarFichaAnexada(area, id) {
     await mostrarFichaAnexada(area, id);
   };
   area.prepend(apagar);
+}
+/* Exclui um cadastro feito errado (só o Administrativo; o banco também confere) */
+async function excluirMembro(id, botao) {
+  const m = lista.find(x => x.id === id), nome = m?.full_name || "este membro";
+  if (!confirm(`Excluir o cadastro de ${nome}?\n\nSaem o cadastro, a foto e os anexos. Não dá para desfazer.`)) return;
+  botao.disabled = true;
+  const {data, error} = await db.from("members").delete().eq("id", id).select("id");
+  if (error || !data?.length) {
+    botao.disabled = false;
+    return alert(error?.code === "23503" ? `${nome} já tem presença, visita, família ou movimentação registrada, por isso não pode ser excluído. Mude a Situação para "inativo".` : "Não foi possível excluir: " + (error?.message || "sem permissão."));
+  }
+  const {data: anexos} = await db.storage.from("documentos").list(`anexos/${id}`);
+  if (anexos?.length) await db.storage.from("documentos").remove(anexos.map(a => `anexos/${id}/${a.name}`));
+  if (m?.photo_url) await db.storage.from("fotos").remove([m.photo_url]);
+  buscaCache = null;
+  alert("Cadastro excluído.");
+  abrir("membros");
 }
 async function salvarNome(id, botao) {
   const quadro = $("sn_" + id), nome = quadro.querySelector(".nome").value.trim(), nasc = quadro.querySelector(".nasc").value, aviso = quadro.querySelector(".msg");
