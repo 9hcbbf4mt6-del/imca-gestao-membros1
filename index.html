@@ -1100,15 +1100,23 @@ async function painelVisitas() {
 async function painelCrescimento() {
   const [membros, batismos, convertidos, visitantes] = await Promise.all([todos("members","full_name"), todos("batismos","nome"), todos("novos_convertidos","nome"), todos("visitantes","nome")]);
   const ativosN = membros.filter(m => String(m.status || "").toLowerCase() === "ativo").length;
-  const meses = [...Array(12)].map((_, i) => { const d = new Date(hoje().slice(0,7) + "-15T12:00:00"); d.setMonth(d.getMonth() - 11 + i); return d.toLocaleDateString("en-CA").slice(0,7); });
-  const series = [["Novos membros", membros, "data_membro"], ["Batismos", batismos, "data_batismo"], ["Novos convertidos", convertidos, "data_conversao"], ["Visitantes", visitantes, "data_visita"]];
+  // do mês da primeira apresentação (entrada de membro) até o mês atual
+  const ativosL = membros.filter(m => String(m.status || "").toLowerCase() === "ativo");
+  const primeira = membros.map(m => m.data_membro).filter(Boolean).sort()[0] || hoje();
+  const meses = [];
+  for (let d = new Date(primeira.slice(0,7) + "-15T12:00:00"); d.toLocaleDateString("en-CA").slice(0,7) <= hoje().slice(0,7) && meses.length < 1200; d.setMonth(d.getMonth() + 1)) meses.push(d.toLocaleDateString("en-CA").slice(0,7));
+  const barras = v => { const max = Math.max(1, ...v); return `<div class="barras" style="flex-wrap:wrap;row-gap:10px">${v.map((n, i) => `<div style="flex:0 0 30px"><b>${n || ""}</b><i style="height:${Math.round(60 * n / max)}px"></i><small>${meses[i].slice(5)}/${meses[i].slice(2,4)}</small></div>`).join("")}</div>`; };
+  const total = meses.map(m => ativosL.filter(x => x.data_membro && x.data_membro.slice(0,7) <= m).length);
+  const semData = ativosL.filter(m => !m.data_membro).length;
+  const series = [["Novos membros", ativosL, "data_membro"], ["Batismos", batismos, "data_batismo"], ["Novos convertidos", convertidos, "data_conversao"], ["Visitantes", visitantes, "data_visita"]];
   tela(`${voltar}<h2>Painel de crescimento</h2><button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
     <div class="area"><table><tbody>${[["Membros ativos", ativosN], ["Membros cadastrados", membros.length], ["Batismos", batismos.length], ["Novos convertidos", convertidos.length], ["Visitantes", visitantes.length]].map(([t, n]) => `<tr><td>${t}</td><td><b>${n}</b></td></tr>`).join("")}</tbody></table></div>
-    <h3>Últimos 12 meses</h3>${series.map(([titulo, dados, col]) => {
-      const v = meses.map(m => dados.filter(x => String(x[col] || "").startsWith(m)).length), max = Math.max(1, ...v);
-      return `<h4>${titulo}: ${v.reduce((a, b) => a + b, 0)}</h4><div class="barras">${v.map((n, i) => `<div><b>${n || ""}</b><i style="height:${Math.round(60 * n / max)}px"></i><small>${meses[i].slice(5)}/${meses[i].slice(2,4)}</small></div>`).join("")}</div>`;
+    <h3>Desde a primeira apresentação (${dataBR(primeira)})</h3>
+    <h4>Crescimento: total de membros ativos, mês a mês</h4>${barras(total)}${series.map(([titulo, dados, col]) => {
+      const v = meses.map(m => dados.filter(x => String(x[col] || "").startsWith(m)).length);
+      return `<h4>${titulo}: ${v.reduce((a, b) => a + b, 0)}</h4>${barras(v)}`;
     }).join("")}
-    <p><small>Contagem pela data informada em cada cadastro.</small></p>`);
+    <p><small>Contagem pela data informada em cada cadastro.${semData ? ` ${semData} membro(s) ativo(s) sem data de entrada não aparecem nos gráficos.` : ""}</small></p>`);
 }
 
 /* ===== Documentos (carteirinha PNG e certificados PDF) ===== */
