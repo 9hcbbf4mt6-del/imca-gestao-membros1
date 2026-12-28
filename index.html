@@ -63,7 +63,7 @@ nav span{display:block;font-size:22px}
 label.opcao{display:flex;align-items:center;gap:8px}
 label.opcao input{width:auto;margin:0}
 .conta{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-#folha{display:none}@media print{body.so-folha>*:not(#folha){display:none!important}body.so-folha #folha{display:block}#folha img{display:block;width:100%;max-height:100vh;object-fit:contain;break-inside:avoid;break-after:page}#folha img:last-child{break-after:auto}}
+#folha{display:none}@media print{.semimp{display:none!important}body.so-folha>*:not(#folha){display:none!important}body.so-folha #folha{display:block}#folha img{display:block;width:100%;max-height:100vh;object-fit:contain;break-inside:avoid;break-after:page}#folha img:last-child{break-after:auto}}
 @media print{header,#menu,.bt:not(td .bt),input,label{display:none!important}td .bt{border:0;background:none;padding:0;color:#000}}
 .calendario{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 14px}.calendario em{font-style:normal;font-weight:700;text-align:center;font-size:12px}.dia{border:1px solid #e3e8f0;border-radius:8px;min-height:62px;padding:4px;font-size:11px;overflow:hidden}.dia.hoje{border:2px solid #c49a42}.dia span{display:block;background:#fff3dc;border-radius:4px;padding:1px 3px;margin-top:2px;overflow-wrap:anywhere}.cancelado{text-decoration:line-through;opacity:.55}
 .barras{display:flex;gap:3px;align-items:flex-end;margin-bottom:12px}.barras div{flex:1;min-width:0;text-align:center;font-size:10px}.barras i{display:block;background:#c49a42;border-radius:3px 3px 0 0;min-height:2px}.barras b,.barras small{display:block;overflow:hidden}@media print{.barras i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
@@ -998,11 +998,25 @@ async function telaFichas() {
     ${Object.entries(FICHAS).map(([t, f]) => `<h3>${f.titulo} em branco</h3>
       <label>${tem(t) ? "Trocar a ficha" : "Envie aqui a ficha em branco (PDF), uma única vez"}<input type="file" accept="application/pdf" onchange="guardarFicha('${t}', this)"></label><p class="msg" id="msg_${t}"></p>
       ${tem(t) ? `<button class="bt sec" onclick="baixarFicha('${t}')">Baixar ${f.titulo.toLowerCase()}</button><div id="zap_${t}"></div>` : ""}`).join("")}
+    <h3>Buscar fichas cadastradas por período</h3>
+    <div><label style="display:block">De<input type="date" id="fbDe" value="${hoje().slice(0,8)}01"></label><label style="display:block">Até<input type="date" id="fbAte" value="${hoje()}"></label></div>
+    <button class="bt" onclick="buscarFichas().catch(falha)">🔎 Buscar</button>
     <h3>Cadastrar fichas de membro preenchidas</h3>
     <p>Salve as fichas recebidas no computador e escolha uma ou várias.</p>
     <label class="bt sec" style="display:inline-block">📄 Cadastrar fichas (PDF, PNG ou JPG)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label><p class="msg" id="avisoPdf"></p>`);
-  if (!podeEditar("fichas")) $("app").querySelectorAll("label").forEach(l => l.remove());
+  if (!podeEditar("fichas")) $("app").querySelectorAll("label:has(input[type=file])").forEach(l => l.remove());
   for (const [t, f] of Object.entries(FICHAS)) if (tem(t)) envioZap($("zap_" + t), {caminho:`envios/ficha/${f.arquivo}`, nome:f.nome, telefone:"", texto:f.texto});
+}
+async function buscarFichas(de, ate) {
+  de = de || $("fbDe").value; ate = ate || $("fbAte").value;
+  if (!de || !ate || de > ate) return alert("Escolha as duas datas: a inicial antes da final.");
+  lista = await todos("members","full_name");
+  const dia = m => m.created_at ? new Date(m.created_at).toLocaleDateString("en-CA") : "";
+  const achados = lista.filter(m => dia(m) >= de && dia(m) <= ate);
+  tela(`<button class="bt sec" onclick="telaFichas().catch(falha)">Voltar</button><button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+    <h2>Fichas cadastradas</h2><p><b>De ${mostra(de,"date")} a ${mostra(ate,"date")}: ${achados.length} ficha(s)</b></p>
+    ${achados.length ? `<div class="area"><table><thead><tr><th>Nº</th><th>Nome</th><th>Cadastrada em</th><th>Nascimento</th><th class="semimp"></th></tr></thead><tbody>${achados.map(m => `<tr><td>${esc(m.numero ?? "")}</td><td>${esc(m.full_name)}</td><td>${mostra(dia(m),"date")}</td><td>${mostra(m.birth_date,"date")}</td>
+      <td class="semimp"><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha</button><button class="bt sec" onclick="telaAnexos('${m.id}')">Anexos</button></td></tr>`).join("")}</tbody></table></div>` : "<p>Nenhuma ficha cadastrada nesse período.</p>"}`);
 }
 async function guardarFicha(t, input) {
   const a = input.files[0], aviso = $("msg_" + t);
@@ -1321,14 +1335,31 @@ async function telaCertificados() {
   tela(`${voltar}<h2>Central de certificados</h2>
     <label>Tipo de documento<select id="cdTipo" onchange="filtrarCentral()"><option value="">Todos</option>${Object.entries(TIPOS_DOC).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label>
     <input id="cdBusca" placeholder="Pesquisar nome" oninput="filtrarCentral()">
+    <p>Período (deixe em branco para ver todos):</p>
+    <div><label style="display:block">De<input type="date" id="cdDe" onchange="filtrarCentral()"></label><label style="display:block">Até<input type="date" id="cdAte" onchange="filtrarCentral()"></label></div>
+    <p><b id="cdAchados">${docsCentral.length} documento(s) encontrado(s)</b></p>
     <button class="bt sec" onclick="marcarCentral(true)">Selecionar todos</button><button class="bt sec" onclick="marcarCentral(false)">Limpar seleção</button>
     <p><b id="cdTotal">0 selecionado(s)</b></p>
     <button class="bt" onclick="gerarCentral('pdf', this)">Gerar um único PDF</button><button class="bt sec" onclick="gerarCentral('zip', this)">Arquivos separados (ZIP)</button><p class="msg" id="msgLote"></p>
-    <div class="area"><table><tbody>${docsCentral.map((d, i) => `<tr class="cd" data-t="${d.tipo}" data-n="${esc(chaveNome(d.r.full_name || d.r.nome))}"><td><label class="opcao"><input type="checkbox" class="caixa cdSel" value="${i}" onchange="contarCentral()"><span><b>${esc(d.r.full_name || d.r.nome)}</b><br><small>${TIPOS_DOC[d.tipo]}</small></span></label></td><td><button class="bt sec" onclick="abrirDoCentral(${i})">Abrir</button></td></tr>`).join("") || "<tr><td>Nenhum documento disponível.</td></tr>"}</tbody></table></div>`);
+    <div class="area"><table><tbody>${docsCentral.map((d, i) => `<tr class="cd" data-t="${d.tipo}" data-d="${dataDoDoc(d)}" data-n="${esc(chaveNome(d.r.full_name || d.r.nome))}"><td><label class="opcao"><input type="checkbox" class="caixa cdSel" value="${i}" onchange="contarCentral()"><span><b>${esc(d.r.full_name || d.r.nome)}</b><br><small>${TIPOS_DOC[d.tipo]}${dataDoDoc(d) ? " • " + mostra(dataDoDoc(d),"date") : ""}</small></span></label></td><td><button class="bt sec" onclick="abrirDoCentral(${i})">Abrir</button></td></tr>`).join("") || "<tr><td>Nenhum documento disponível.</td></tr>"}</tbody></table></div>`);
+}
+/* Data usada na busca por período: batismo, apresentação ou entrada como membro */
+function dataDoDoc(d) {
+  if (d.tipo === "batismo") return d.r.data_batismo || "";
+  if (d.tipo === "apresentacao") return d.r.data_apresentacao || "";
+  return d.r.data_membro || (d.r.created_at ? new Date(d.r.created_at).toLocaleDateString("en-CA") : "");
 }
 function filtrarCentral() {
-  const t = $("cdTipo").value, q = chaveNome($("cdBusca").value);
-  document.querySelectorAll("tr.cd").forEach(l => l.style.display = (!t || l.dataset.t === t) && l.dataset.n.includes(q) ? "" : "none");
+  const t = $("cdTipo").value, q = chaveNome($("cdBusca").value), de = $("cdDe").value, ate = $("cdAte").value;
+  let n = 0;
+  document.querySelectorAll("tr.cd").forEach(l => {
+    const d = l.dataset.d;
+    const ok = (!t || l.dataset.t === t) && l.dataset.n.includes(q) && (!de || (d && d >= de)) && (!ate || (d && d <= ate));
+    l.style.display = ok ? "" : "none";
+    if (ok) n++; else l.querySelector(".cdSel").checked = false;
+  });
+  $("cdAchados").textContent = n + " documento(s) encontrado(s)";
+  contarCentral();
 }
 const contarCentral = () => $("cdTotal").textContent = document.querySelectorAll(".cdSel:checked").length + " selecionado(s)";
 function marcarCentral(sim) {
