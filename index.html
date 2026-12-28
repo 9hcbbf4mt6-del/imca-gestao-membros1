@@ -71,7 +71,15 @@ label.opcao input{width:auto;margin:0}
 .principais button:nth-child(1){--tx:#1d4ed8}.principais button:nth-child(2){--tx:#0369a1}.principais button:nth-child(3){--tx:#be185d}.principais button:nth-child(4){--tx:#a16207}.principais button:nth-child(5){--tx:#6d28d9}.principais button:nth-child(6){--tx:#15803d}.principais button:nth-child(7){--tx:#c2410c}
 .mod{color:var(--tx,#24324a);font-weight:700}.mod[style*="#fff3dc"]{--tx:#92600a}.mod[style*="#fde8ec"]{--tx:#b0234a}.mod[style*="#e3f6ee"]{--tx:#0f7a52}.mod[style*="#f0eafd"]{--tx:#6d28d9}
 nav button:nth-child(1){color:#10294b}nav button:nth-child(2){color:#1d4ed8}nav button:nth-child(3){color:#92600a}nav button:nth-child(4){color:#0f7a52}nav button:nth-child(5){color:#6d28d9}
-.pendencias{font-size:13px}.pendencias h3{font-size:13px;margin:14px 0 6px}.pendencias p{margin:4px 0}.pendencias .niver{padding:8px;gap:10px;margin-bottom:6px}.pendencias .foto{width:40px;height:40px;font-size:20px}.pendencias .bt{padding:6px 12px;font-size:12px}
+.pendencias{font-size:13px}.pendencias h3{font-size:13px;margin:14px 0 6px}.pendencias p{margin:4px 0}
+.pendencias{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start}
+.pendencias>:not(#painelAgenda):not(#painelNiver){grid-column:1/-1;justify-self:start}
+#painelAgenda:not(:empty),#painelNiver:not(:empty){border:1px solid #dbe1ea;border-radius:14px;padding:12px 14px;background:#fff}
+.pendencias #painelAgenda h3,.pendencias #painelNiver h3{margin:0 0 8px;font-size:15px;color:#10294b}
+.pendencias h4{margin:8px 0 4px;font-size:12px;color:#5b6b84}
+.evento{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #eef1f6;font-size:14px}
+.evento .quando{min-width:76px;text-align:center;background:#fff3dc;border-radius:10px;padding:5px 6px;font-size:12px}
+.evento .quando b,.evento small{display:block}.evento small{color:#5b6b84;font-size:12px}.pendencias .niver{padding:8px;gap:10px;margin-bottom:6px}.pendencias .foto{width:40px;height:40px;font-size:20px}.pendencias .bt{padding:6px 12px;font-size:12px}
 </style>
 </head>
 <body>
@@ -455,9 +463,7 @@ async function painelNiver() {
     const deHoje = niver.filter(m => faltam(m.birth_date) === 0);
     const proximos = niver.filter(m => faltam(m.birth_date) > 0 && faltam(m.birth_date) <= 7)
       .sort((a,b) => faltam(a.birth_date) - faltam(b.birth_date));
-    area.innerHTML = `<h3>🎂 Aniversariantes de hoje</h3>${deHoje.map(cartaoNiver).join("") || "<p>Nenhum hoje.</p>"}
-      <h3>Próximos aniversários</h3>${proximos.map(cartaoNiver).join("") || "<p>Nenhum nos próximos 7 dias.</p>"}
-      `;
+    area.innerHTML = `<h3>🎂 Aniversários</h3>${deHoje.length ? `<h4>Hoje</h4>${deHoje.map(cartaoNiver).join("")}` : ""}${proximos.length ? `<h4>Próximos 7 dias</h4>${proximos.map(cartaoNiver).join("")}` : ""}${deHoje.length + proximos.length ? "" : "<p>Nenhum nos próximos 7 dias.</p>"}`;
     mostrarFotos();
   } catch (e) { if ($("painelNiver")) $("painelNiver").innerHTML = `<p class="msg">${esc(e.message)}</p>`; }
 }
@@ -1168,7 +1174,11 @@ async function painelAgenda() {
     const fim = new Date(); fim.setDate(fim.getDate() + 7);
     const ate = fim.toLocaleDateString("en-CA");
     const lst = eventos.filter(e => e.ativo !== false && diaEvento(e) >= hoje() && diaEvento(e) <= ate).sort((a, b) => a.inicio.localeCompare(b.inicio));
-    if (lst.length) area.innerHTML = `<h3>📅 Programação dos próximos 7 dias</h3>${lst.map(e => `<p><b>${esc(e.titulo)}</b> • ${esc(mostra(e.inicio,"datetime-local"))}${e.local ? " • " + esc(e.local) : ""}</p>`).join("")}`;
+    const quando = e => {
+      const d = new Date(e.inicio);
+      return `<b>${d.toLocaleDateString("pt-BR", {weekday:"short"}).replace(".", "").toUpperCase()} ${d.toLocaleDateString("pt-BR", {day:"2-digit", month:"2-digit"})}</b><small>${d.toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"}).replace(":", "h")}</small>`;
+    };
+    if (lst.length) area.innerHTML = `<h3>📅 Próximos 7 dias</h3>${lst.map(e => `<div class="evento"><div class="quando">${quando(e)}</div><div>${esc(e.titulo)}${e.local ? `<small>${esc(e.local)}</small>` : ""}</div></div>`).join("")}`;
   } catch {}
 }
 /* ===== Programações fixas (repetição semanal, mensal e anual) ===== */
