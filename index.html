@@ -270,12 +270,19 @@ async function abrir(k) {
     if (k === "cultos") lista.reverse();
     selecionados.clear();
     tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Grupos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📎 Anexar documentos organizados (ZIP)<input type="file" accept=".zip" hidden onchange="importarDocumentos(this)"></label><p class="msg" id="msgDocs"></p>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label> <label class="bt sec" style="display:inline-block">🖼️ Importar fotos (ZIP ou imagens)<input type="file" accept=".zip,image/jpeg,image/png" multiple hidden onchange="importarFotos(this)"></label><p class="msg" id="msgFotos"></p><p class="msg" id="avisoPdf"></p>` : ""}
-      <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="filtrar('${k}',this.value)">
+      <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="${k === "membros" ? "pagina=0;" : ""}filtrar('${k}',this.value)">
+      ${k === "membros" ? `<label>Ordenar por<select id="ordemMembros" onchange="ordemMembros=this.value;pagina=0;filtrar('membros',$('app').querySelector('input[placeholder=Pesquisar]').value)">
+        <option value="nome" ${ordemMembros === "nome" ? "selected" : ""}>Ordem alfabética (A–Z)</option>
+        <option value="entrada" ${ordemMembros === "entrada" ? "selected" : ""}>Ordem de apresentação (entrada na igreja)</option></select></label>
+      <label>Mostrar<select id="mostrarMembros" onchange="mostrarMembros(this.value)"><option value="">Membros ativos</option><option value="semFicha">Somente sem ficha anexada</option><option value="inativos">Somente inativos</option></select></label><p class="msg" id="msgFicha"></p>` : ""}
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
       ${k === "membros" ? `<button class="bt sec" onclick="baixarSelecionados('${k}','png',this)">Carteirinhas em uma pasta (ZIP)</button>` : ""}
       <p class="msg" id="msgLote"></p>` : ""}
-      <div class="area"><table><thead><tr>${campos.slice(0, k === "membros" || k === "criancas" ? 4 : 3).map(c => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody id="linhas"></tbody></table></div>`);
+      <div class="area"><table><thead><tr>${campos.slice(0, k === "membros" || k === "criancas" ? 4 : 3).map(c => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody id="linhas"></tbody></table></div>${k === "membros" ? `<div id="paginas"></div>` : ""}`);
+    pagina = 0;
+    comFicha = null;
+    soInativos = false;
     filtrar(k, "");
   } catch (e) { falha(e); }
 }
@@ -299,15 +306,126 @@ function certificadosDoBatismo(data, botao) {
   document.querySelectorAll(".doc").forEach(c => c.checked = selecionados.has(c.value));
   return baixarSelecionados("batismos", "pdf", botao);
 }
+/* Aba Membros: ordem escolhida e páginas de 20 */
+/* Cadastro só para leitura, numa janela por cima da lista (não perde a página nem o filtro) */
+function verCadastro(id) {
+  const m = lista.find(x => x.id === id), d = document.createElement("dialog");
+  d.id = "cadastro";
+  d.style.cssText = "width:min(560px,92vw);max-height:88vh;border:0;border-radius:14px;padding:18px";
+  d.innerHTML = `<button class="bt sec" onclick="this.closest('dialog').close()">✖ Fechar</button><h2>${esc(m.full_name)}</h2>
+    <table style="width:100%">${M.membros[4].map(c => `<tr><td><small>${esc(c[1])}</small></td><td style="overflow-wrap:anywhere">${esc(mostra(m[c[0]], c[2])) || "—"}</td></tr>`).join("")}</table>
+    <button class="bt sec" onclick="this.closest('dialog').close(); telaAnexos('${id}').catch(falha)">📎 Ver anexos</button>${podeEditar("membros") ? `<button class="bt" onclick="this.closest('dialog').close(); editar('membros','${id}')">Editar</button>` : ""}`;
+  d.onclose = () => d.remove();
+  document.body.append(d);
+  d.showModal();
+}
+let ordemMembros = "nome", pagina = 0, filtrados = [], soInativos = false, comFicha = null; // comFicha != null: mostrando só quem não tem
+/* A ficha é o arquivo "Ficha-de-cadastro" nos anexos; consulta a pasta de cada membro, 15 por vez */
+async function mostrarMembros(opcao) {
+  const aviso = $("msgFicha"), caixa = $("mostrarMembros"), achou = new Set();
+  const redesenhar = () => { pagina = 0; selecionados.clear(); document.querySelectorAll(".caixa").forEach(c => c.checked = false); filtrar("membros", $("app").querySelector('input[placeholder=Pesquisar]').value); };
+  comFicha = null;
+  soInativos = opcao === "inativos";
+  if (opcao !== "semFicha") { aviso.textContent = ""; return redesenhar(); }
+  caixa.disabled = true;
+  try {
+    for (let i = 0; i < lista.length; i += 15) {
+      aviso.textContent = `Conferindo as fichas... ${i} de ${lista.length}`;
+      await Promise.all(lista.slice(i, i + 15).map(async m => {
+        const {data, error} = await db.storage.from("documentos").list(`anexos/${m.id}`);
+        if (error) throw error;
+        if (data.some(a => a.name.includes("Ficha-de-cadastro"))) achou.add(m.id);
+      }));
+      if (!caixa.isConnected) return; // saiu da aba
+    }
+    comFicha = achou;
+    aviso.textContent = `${lista.filter(m => !achou.has(m.id) && !inativo(m)).length} membro(s) sem ficha anexada.`;
+  } catch (e) { caixa.value = ""; aviso.textContent = "Não foi possível conferir as fichas: " + e.message; }
+  caixa.disabled = false;
+  redesenhar();
+}
+function mudarPagina(passo) {
+  pagina += passo;
+  filtrar("membros", $("app").querySelector('input[placeholder=Pesquisar]').value);
+  $("ordemMembros").scrollIntoView();
+}
+/* Membros não se excluem pela lista: inativam e podem ser reativados. Nas outras abas, excluir é só do administrativo. */
+const inativo = m => String(m?.status || "").toLowerCase() === "inativo";
+function botaoApagar(k, r) {
+  if (k === "membros") return !podeEditar(k) ? "" : inativo(r) ? `<button class="bt" onclick="mudarSituacao('${r.id}', this)">Reativar</button>` : `<button class="bt sec" style="color:#b91c1c" onclick="mudarSituacao('${r.id}', this)">Inativar</button>`;
+  return perfil === "administrativo" ? `<button class="bt sec" style="color:#b91c1c" onclick="excluirLinha('${k}','${r.id}', this)">🗑️ Excluir</button>` : "";
+}
+/* Ao inativar, pergunta o motivo; devolve null se cancelar */
+function perguntarMotivo(nome) {
+  return new Promise(ok => {
+    const d = document.createElement("dialog");
+    d.id = "motivo";
+    d.style.cssText = "width:min(440px,92vw);border:0;border-radius:14px;padding:18px";
+    d.innerHTML = `<h3>Inativar ${esc(nome)}</h3><p>O cadastro é guardado e pode ser reativado. Qual é o motivo?</p>
+      <button type="button" class="bt" value="igreja">Foi para outra igreja</button><button type="button" class="bt" value="desviou">Se desviou</button><button type="button" class="bt sec" value="outro">Outro motivo</button><button type="button" class="bt sec" value="">Cancelar</button>`;
+    const opcoes = {igreja:{tipo:"Transferência para outra igreja", motivo:"Outra igreja"}, desviou:{tipo:"Desligamento", motivo:"Se desviou"}, outro:{tipo:"Mudança de situação", motivo:"Inativado"}};
+    let escolha = "";
+    d.querySelectorAll("button").forEach(b => b.onclick = () => { escolha = b.value; d.close(); });
+    d.onclose = () => { d.remove(); ok(opcoes[escolha] || null); };
+    document.body.append(d);
+    d.showModal();
+  });
+}
+async function registrarMovimentacao(membroId, mov) {
+  const {error} = await db.from("movimentacao_membros").insert({membro_id:membroId, data_movimentacao:hoje(), ...mov});
+  if (error) alert("A situação do membro foi salva, mas não entrou na Movimentação. Peça ao administrativo para registrar lá.");
+}
+const REATIVADO = {tipo:"Mudança de situação", motivo:"Reativado"};
+async function mudarSituacao(id, botao) {
+  const m = lista.find(x => x.id === id), novo = inativo(m) ? "ativo" : "inativo";
+  const mov = novo === "inativo" ? await perguntarMotivo(m.full_name) : confirm(`Reativar ${m.full_name}?`) ? REATIVADO : null;
+  if (!mov) return;
+  botao.disabled = true;
+  const {data, error} = await db.from("members").update({status:novo}).eq("id", id).select("id");
+  if (error || !data?.length) { botao.disabled = false; return alert("Não foi possível salvar: " + (error?.message || "sem permissão para alterar.")); }
+  m.status = novo;
+  await registrarMovimentacao(id, mov);
+  buscaCache = null;
+  filtrar("membros", $("app").querySelector('input[placeholder=Pesquisar]').value);
+}
+async function excluirLinha(k, id, botao) {
+  if (k === "cultos") return excluirCulto(id);
+  const [, titulo, tabela, , campos] = M[k], r = lista.find(x => x.id === id);
+  const c = campos.find(c => c[2] === "text") || campos[0];
+  if (!confirm(`Excluir "${mostra(r[c[0]], c[2]) || "este registro"}" de ${titulo}?${k === "ministerios" ? "\nOs integrantes saem do departamento (continuam como membros)." : ""}\n\nNão dá para desfazer.`)) return;
+  botao.disabled = true;
+  const {data, error} = await db.from(tabela).delete().eq("id", id).select("id");
+  if (error || !data?.length) {
+    botao.disabled = false;
+    return alert(error?.code === "23503" ? "Este registro tem histórico ligado a ele (retornos, atendimentos ou presenças) e não pode ser excluído." : "Não foi possível excluir: " + (error?.message || "sem permissão."));
+  }
+  lista.splice(lista.indexOf(r), 1);
+  selecionados.delete(id);
+  filtrar(k, $("app").querySelector('input[oninput*="filtrar("]').value);
+}
 function filtrar(k, busca) {
   const campos = M[k][4];
   // mais recente primeiro; dentro do dia, continua em ordem de nome
-  const ordenada = k === "batismos" ? [...lista].sort((a, b) => (b.data_batismo || "").localeCompare(a.data_batismo || "")) : lista;
+  const ordenada = k === "batismos" ? [...lista].sort((a, b) => (b.data_batismo || "").localeCompare(a.data_batismo || "")) :
+    k === "membros" ? [...lista].sort((a, b) => (ordemMembros === "entrada" ? (a.data_membro || "9999").localeCompare(b.data_membro || "9999") : 0) ||
+      (a.full_name || "").localeCompare(b.full_name || "", "pt-BR", {sensitivity:"base"})) : lista;
   let dia = null;
-  $("linhas").innerHTML = ordenada.map(r => {
-    if (k === "membros" && busca.trim() && menorDe12(r)) return "";
+  let visiveis = ordenada.filter(r => {
+    if (k === "membros" && (comFicha?.has(r.id) || inativo(r) !== soInativos)) return false;
+    if (k === "membros" && busca.trim() && menorDe12(r)) return false;
     const texto = " " + chaveNome(campos.map(c => mostra(r[c[0]], c[2])).join(" "));
-    if (!chaveNome(busca).split(" ").every(l => texto.includes(" " + l))) return "";
+    return chaveNome(busca).split(" ").every(l => texto.includes(" " + l));
+  });
+  if (k === "membros") {
+    filtrados = visiveis;
+    const total = visiveis.length, ultima = Math.max(0, Math.ceil(total / 20) - 1);
+    pagina = Math.min(Math.max(pagina, 0), ultima);
+    visiveis = visiveis.slice(pagina * 20, pagina * 20 + 20);
+    $("paginas").innerHTML = total ? `<p>Mostrando ${pagina * 20 + 1} a ${pagina * 20 + visiveis.length} de ${total} — página ${pagina + 1} de ${ultima + 1}</p>
+      <button class="bt sec" onclick="mudarPagina(-1)" ${pagina === 0 ? "disabled" : ""}>‹ Anterior</button>
+      <button class="bt" onclick="mudarPagina(1)" ${pagina === ultima ? "disabled" : ""}>Próxima ›</button>` : "";
+  }
+  $("linhas").innerHTML = visiveis.map(r => {
     let titulo = "";
     if (k === "batismos" && (r.data_batismo || "") !== dia) {
       dia = r.data_batismo || "";
@@ -316,7 +434,7 @@ function filtrar(k, busca) {
         <label style="display:inline-block;margin-right:10px"><input type="checkbox" class="caixa" onchange="marcarBatismo('${dia}', this.checked)"> Selecionar este batismo</label>
         <button class="bt sec" onclick="certificadosDoBatismo('${dia}', this)">📜 Certificados deste batismo (PDF)</button></td></tr>`;
     }
-    return titulo + `<tr>${campos.slice(0, k === "membros" || k === "criancas" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${k === "batismos" ? `data-batismo="${r.data_batismo || ""}"` : ""} ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+    return titulo + `<tr>${campos.slice(0, k === "membros" || k === "criancas" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${k === "batismos" ? `data-batismo="${r.data_batismo || ""}"` : ""} ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}${k === "membros" && c[0] === "full_name" && ordemMembros === "entrada" ? `<br><small>${r.data_membro ? "Entrada: " + mostra(r.data_membro, "date") : "Sem data de entrada"}</small>` : ""}${k === "membros" && c[0] === "full_name" && inativo(r) ? `<br><small style="color:#b91c1c"><b>Inativo</b></small>` : ""}${k === "membros" && c[0] === "full_name" ? ` <button class="bt sec" onclick="verCadastro('${r.id}')">👁️ Ver cadastro</button>` : ""}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${botaoApagar(k, r)}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="5">Nenhum registro encontrado.</td></tr>`;
 }
 
@@ -409,9 +527,15 @@ function editar(k, id, previa, ficha) {
         return abrir("membros");
       }
     }
+    let mov = null;
+    if (k === "membros" && reg && dados.status && inativo(reg) !== inativo(dados)) {
+      mov = inativo(dados) ? await perguntarMotivo(dados.full_name || reg.full_name) : REATIVADO;
+      if (!mov) { botao.disabled = false; $("msg").textContent = "Não foi salvo: escolha o motivo ou deixe a situação como ativo."; return; }
+    }
     const q = reg ? db.from(tabela).update(dados).eq("id", reg.id) : db.from(tabela).insert(dados);
     const {data: salvo, error} = await q.select().single();
     if (error) { botao.disabled = false; $("msg").textContent = /members_numero_unico/.test(error.message) ? "Este número de membro já está em uso. Confira a sua lista." : "Não foi possível salvar: " + error.message; return; }
+    if (mov) { await registrarMovimentacao(salvo.id, mov); buscaCache = null; }
     if (k === "reconhecimento") await depoisDoReconhecimento(salvo);
     if (naIMCA) {
       try { await entrarEmBatismos(salvo); }
@@ -724,7 +848,7 @@ async function relatorios(de, ate) {
   const idsC = new Set(cultosP.map(c => c.id));
   const regs = freq.filter(f => idsC.has(f.culto_id));
   const pres = regs.filter(f => f.presente).length;
-  const novosM = membros.filter(m => dentro(m.data_membro));
+  const novosM = ativosL.filter(m => dentro(m.data_membro));
   const secoes = [
     ["Membros que entraram (crescimento)", novosM.map(m => [m.full_name, mostra(m.data_membro,"date")])],
     ["Novos convertidos", convertidos.filter(r => dentro(r.data_conversao)).map(r => [r.nome, mostra(r.data_conversao,"date")])],
@@ -1143,6 +1267,8 @@ const DOCS = {membros:[["Carteirinha","carteirinha"],["Certificado de membro","m
 const carregarFontes = () => Promise.all(['700 30px "Jost"','400 20px "Source Serif 4"','700 20px "Source Serif 4"','400 15px "Borel"','700 14px "Cormorant Garamond"'].map(f => document.fonts.load(f)));
 const selecionados = new Set();
 function selecionarTodosDocs(sim) {
+  // em Membros, "todos" vale para as páginas todas, não só para os 20 da tela
+  if ($("paginas")) filtrados.forEach(r => sim ? selecionados.add(r.id) : selecionados.delete(r.id));
   document.querySelectorAll(".doc").forEach(c => { c.checked = sim; sim ? selecionados.add(c.value) : selecionados.delete(c.value); });
 }
 async function baixarSelecionados(k, formato, botao) {
@@ -1285,6 +1411,7 @@ async function mostrarFichaAnexada(area, id) {
 /* Exclui um cadastro feito errado (só o Administrativo; o banco também confere) */
 async function excluirMembro(id, botao) {
   const m = lista.find(x => x.id === id), nome = m?.full_name || "este membro";
+  if (inativo(m)) return alert(`${nome} está inativo. Membro inativo não é excluído; pode ser reativado.`);
   if (!confirm(`Excluir o cadastro de ${nome}?\n\nSaem o cadastro, a foto e os anexos. Não dá para desfazer.`)) return;
   botao.disabled = true;
   const {data, error} = await db.from("members").delete().eq("id", id).select("id");
@@ -1679,7 +1806,7 @@ async function telaMinisterio(id) {
   const [ministerios, membros, vinculos] = await Promise.all([todos("ministerios","nome"), todos("members","full_name"), todos("ministry_members")]);
   const m = ministerios.find(x => x.id === id), edita = podeEditar("ministerios");
   const nomeM = new Map(membros.map(x => [x.id, x]));
-  const meus = vinculos.filter(v => v.ministry_id === id).sort((a, b) => String(nomeM.get(a.member_id)?.full_name).localeCompare(String(nomeM.get(b.member_id)?.full_name), "pt-BR"));
+  const meus = vinculos.filter(v => v.ministry_id === id && !inativo(nomeM.get(v.member_id))).sort((a, b) => String(nomeM.get(a.member_id)?.full_name).localeCompare(String(nomeM.get(b.member_id)?.full_name), "pt-BR"));
   tela(`${voltaM}<h2>${esc(m.nome)}</h2><p>Responsável: ${esc(m.responsavel) || "não informado"} • ${meus.length} integrante(s)</p>
     <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
     ${edita ? `<label>Membro${campoMembro("mMembro", membros.filter(x => String(x.status).toLowerCase() === "ativo" && !meus.some(v => v.member_id === x.id)).map(x => [x.id, x.full_name]))}</label><label>Função<input id="mFuncao" placeholder="Ex.: líder, músico, professor"></label><label>Desde<input type="date" id="mDesde" value="${hoje()}"></label><button class="bt" onclick="porNoMinisterio('${id}')">Vincular</button>` : ""}
@@ -1880,11 +2007,23 @@ function filtrarCorpo() {
   const cargo = $("ceCargo").value, q = chaveNome($("ceBusca").value);
   $("ceLista").innerHTML = CARGOS_CORPO.filter(([t]) => !cargo || t === cargo).map(([t]) => {
     const gente = corpo.filter(m => m.grupo === t && chaveNome(m.full_name).includes(q));
-    return gente.length ? `<h3>${t} (${gente.length})</h3><div class="area"><table><tbody>${gente.map(m => `<tr><td>${esc(m.full_name)}${chaveNome(m.cargo) !== chaveNome(t) ? `<br><small>${esc(m.cargo)}</small>` : ""}${m.origem ? `<br><small>${esc(m.origem)}</small>` : ""}</td><td>${esc(m.phone)}</td><td class="semimp"><button class="bt sec" onclick="editar('membros','${m.id}')">${podeEditar("membros") ? "Abrir ficha" : "Ver"}</button></td></tr>`).join("")}</tbody></table></div>` : "";
+    return gente.length ? `<h3>${t} (${gente.length})</h3><div class="area"><table><tbody>${gente.map(m => `<tr><td>${esc(m.full_name)}${chaveNome(m.cargo) !== chaveNome(t) ? `<br><small>${esc(m.cargo)}</small>` : ""}${m.origem ? `<br><small>${esc(m.origem)}</small>` : ""}</td><td>${esc(m.phone)}</td><td class="semimp"><button class="bt sec" onclick="editar('membros','${m.id}')">${podeEditar("membros") ? "Abrir ficha" : "Ver"}</button>${podeEditar("membros") ? `<button class="bt sec" style="color:#b91c1c" onclick="mudarCargo('${m.id}', false, this)">Inativar cargo</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "";
   }).join("");
   const chefes = !cargo || cargo === "lider" ? lideres.filter(m => chaveNome(m.full_name).includes(q)) : [];
   if (chefes.length) $("ceLista").innerHTML += `<h3>Liderança de departamentos (${chefes.length})</h3><div class="area"><table><tbody>${chefes.map(m => `<tr><td>${esc(m.full_name)}<br><small>${esc(m.lideranca)}</small></td><td>${esc(m.phone)}</td><td class="semimp"><button class="bt sec" onclick="editar('membros','${m.id}')">${podeEditar("membros") ? "Abrir ficha" : "Ver"}</button></td></tr>`).join("")}</tbody></table></div>`;
+  const inativos = !cargo ? lista.filter(m => m.cargo_inativo && !CARGOS_CORPO.some(c => chaveNome(m.cargo).startsWith(c[1])) && chaveNome(m.full_name).includes(q)) : [];
+  if (inativos.length) $("ceLista").innerHTML += `<div class="semimp"><h3>Cargos inativos (${inativos.length})</h3><div class="area"><table><tbody>${inativos.map(m => `<tr><td>${esc(m.full_name)}<br><small>Era ${esc(m.cargo_inativo)}</small></td><td>${podeEditar("membros") ? `<button class="bt" onclick="mudarCargo('${m.id}', true, this)">Reativar</button>` : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
   if (!$("ceLista").innerHTML) $("ceLista").innerHTML = "<p>Ninguém encontrado.</p>";
+}
+/* Inativa só o cargo: a pessoa continua membro; o cargo anterior fica guardado para reativar */
+async function mudarCargo(id, reativar, botao) {
+  const m = lista.find(x => x.id === id);
+  if (!confirm(reativar ? `Reativar o cargo ${m.cargo_inativo} de ${m.full_name}?` : `Inativar o cargo ${m.cargo} de ${m.full_name}?\n\nA pessoa continua como membro.`)) return;
+  botao.disabled = true;
+  const novo = reativar ? {cargo:m.cargo_inativo, cargo_inativo:null} : {cargo:"Membro", cargo_inativo:m.cargo};
+  const {data, error} = await db.from("members").update(novo).eq("id", id).select("id");
+  if (error || !data?.length) { botao.disabled = false; return alert("Não foi possível salvar: " + (error?.message || "sem permissão para alterar.")); }
+  await telaCorpo().catch(falha);
 }
 
 /* ===== Central de certificados ===== */
