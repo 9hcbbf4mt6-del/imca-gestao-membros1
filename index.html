@@ -283,7 +283,9 @@ async function abrir(k) {
     pagina = 0;
     comFicha = null;
     soInativos = false;
+    fichas = new Map();
     filtrar(k, "");
+    if (k === "movimentacao") await listarInativos();
   } catch (e) { falha(e); }
 }
 
@@ -351,6 +353,47 @@ function mudarPagina(passo) {
 }
 /* Membros não se excluem pela lista: inativam e podem ser reativados. Nas outras abas, excluir é só do administrativo. */
 const inativo = m => String(m?.status || "").toLowerCase() === "inativo";
+/* "Ver ficha" só aparece em quem tem a ficha anexada; consulta apenas os 20 da página e guarda a resposta */
+let fichas = new Map();
+function marcarFichas(visiveis) {
+  visiveis.forEach(async (r, i) => {
+    const linha = $("linhas").rows[i];
+    if (!fichas.has(r.id)) fichas.set(r.id, db.storage.from("documentos").list(`anexos/${r.id}`).then(({data, error}) => !error && data.some(a => a.name.includes("Ficha-de-cadastro"))).catch(() => false));
+    if (!(await fichas.get(r.id)) || !linha?.isConnected) return;
+    const b = document.createElement("button");
+    b.className = "bt sec"; b.textContent = "📄 Ver ficha"; b.onclick = () => verFicha(r.id);
+    linha.lastElementChild.append(b);
+  });
+}
+function verFicha(id) {
+  const m = lista.find(x => x.id === id), d = document.createElement("dialog");
+  d.id = "verFicha";
+  d.style.cssText = "width:min(760px,94vw);max-height:90vh;border:0;border-radius:14px;padding:18px";
+  d.innerHTML = `<button class="bt sec" onclick="this.closest('dialog').close()">✖ Fechar</button><h2>Ficha de ${esc(m.full_name)}</h2><div><p>Carregando a ficha...</p></div>`;
+  d.onclose = () => { d.remove(); fichas.delete(id); filtrar("membros", $("app").querySelector('input[placeholder=Pesquisar]').value); };
+  document.body.append(d);
+  d.showModal();
+  // aqui é só para ver: os botões de recortar foto e apagar continuam no cadastro e nos anexos
+  mostrarFichaAnexada(d.lastElementChild, id).then(() => d.querySelectorAll("button").forEach(b => { if (/^(📷|🗑️)/u.test(b.textContent)) b.remove(); })).catch(() => { d.lastElementChild.innerHTML = "<p>Não foi possível abrir a ficha.</p>"; });
+}
+/* Na aba Movimentação: quem está inativo hoje, com o motivo da última saída registrada */
+async function listarInativos() {
+  const gente = (await todos("members","full_name")).filter(inativo), area = document.createElement("div");
+  const ultima = id => lista.filter(r => r.membro_id === id && r.motivo !== "Reativado").sort((a, b) => String(b.data_movimentacao).localeCompare(String(a.data_movimentacao)))[0];
+  area.id = "inativos";
+  area.innerHTML = `<h3>Membros inativos (${gente.length})</h3>` + (gente.length ? `<div class="area"><table><thead><tr><th>Nome</th><th>Motivo</th><th>Data</th><th></th></tr></thead><tbody>${gente.map(m => { const u = ultima(m.id); return `<tr><td>${esc(m.full_name)}</td><td>${esc(u?.motivo || u?.tipo || "Não informado")}</td><td>${mostra(u?.data_movimentacao, "date")}</td><td>${podeEditar("membros") ? `<button class="bt" onclick="reativarNaMovimentacao('${m.id}', this)">Reativar</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : "<p>Nenhum membro inativo.</p>");
+  $("app").append(area);
+}
+async function reativarNaMovimentacao(id, botao) {
+  const nome = botao.closest("tr").cells[0].textContent;
+  if (!confirm(`Reativar ${nome}?`)) return;
+  botao.disabled = true;
+  const {data, error} = await db.from("members").update({status:"ativo"}).eq("id", id).select("id");
+  if (error || !data?.length) { botao.disabled = false; return alert("Não foi possível salvar: " + (error?.message || "sem permissão para alterar.")); }
+  await registrarMovimentacao(id, REATIVADO);
+  buscaCache = null;
+  await abrir("movimentacao");
+}
 function botaoApagar(k, r) {
   if (k === "membros") return !podeEditar(k) ? "" : inativo(r) ? `<button class="bt" onclick="mudarSituacao('${r.id}', this)">Reativar</button>` : `<button class="bt sec" style="color:#b91c1c" onclick="mudarSituacao('${r.id}', this)">Inativar</button>`;
   return perfil === "administrativo" ? `<button class="bt sec" style="color:#b91c1c" onclick="excluirLinha('${k}','${r.id}', this)">🗑️ Excluir</button>` : "";
@@ -436,6 +479,7 @@ function filtrar(k, busca) {
     }
     return titulo + `<tr>${campos.slice(0, k === "membros" || k === "criancas" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${k === "batismos" ? `data-batismo="${r.data_batismo || ""}"` : ""} ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}${k === "membros" && c[0] === "full_name" && ordemMembros === "entrada" ? `<br><small>${r.data_membro ? "Entrada: " + mostra(r.data_membro, "date") : "Sem data de entrada"}</small>` : ""}${k === "membros" && c[0] === "full_name" && inativo(r) ? `<br><small style="color:#b91c1c"><b>Inativo</b></small>` : ""}${k === "membros" && c[0] === "full_name" ? ` <button class="bt sec" onclick="verCadastro('${r.id}')">👁️ Ver cadastro</button>` : ""}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${botaoApagar(k, r)}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="5">Nenhum registro encontrado.</td></tr>`;
+  if (k === "membros" && visiveis.length) marcarFichas(visiveis);
 }
 
 function paraCampo(v, tipo) {
