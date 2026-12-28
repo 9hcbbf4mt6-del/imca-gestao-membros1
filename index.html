@@ -1081,6 +1081,12 @@ async function mostrarFichaAnexada(area, id) {
     await mostrarFichaAnexada(area, id);
   };
   area.prepend(apagar);
+  const usar = document.createElement("button");
+  usar.type = "button"; usar.className = "bt"; usar.textContent = "📷 Usar a foto desta ficha na carteirinha";
+  usar.onclick = () => {
+    if (confirm("Vai abrir o recorte da foto. O que você digitou e não salvou será perdido. Continuar?")) recortarFoto(id, arquivo.name);
+  };
+  area.prepend(usar);
 }
 /* Exclui um cadastro feito errado (só o Administrativo; o banco também confere) */
 async function excluirMembro(id, botao) {
