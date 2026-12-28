@@ -23,7 +23,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;pa
 header b{display:block;font-size:16px}header small{color:#cfd9e8}
 main{max-width:1032px;margin:auto;padding:20px 16px 100px}
 h2{color:#10294b;font-size:22px;margin:8px 0 16px}h3{color:#5b6b85;font-size:15px;margin:28px 0 10px}
-.principais{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:1fr;gap:12px}
+.principais{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:12px}
 .principais button{display:flex;flex-direction:column;align-items:center;min-width:0;background:#fff;border:1px solid #e3e8f0;border-top:4px solid #c49a42;border-radius:16px;padding:20px 8px 12px;color:#10294b;font-weight:700;font-size:15px}
 .principais button:hover{background:#f7f9fc}
 .principais span{display:block;font-size:56px;line-height:1.2;margin-bottom:8px}
@@ -136,7 +136,7 @@ let perfil = null, lista = [], refs = {};
 /* Campo: [coluna, rótulo, tipo, obrigatório]. Lista = opções; "@membros" e "@cultos" = seleção do cadastro. */
 const SN = "simnao";
 const M = {
-  membros: ["👥","Membros","members","full_name",[["numero","Número de membro","number"],["full_name","Nome completo","text",1],["phone","Telefone","tel"],["birth_date","Nascimento","date"],["sexo","Sexo",["Feminino","Masculino"],1],["cargo","Cargo atual","text"],["status","Situação",["ativo","inativo"],1],["data_membro","Membro desde","date"],["cpf","CPF","text"],["naturalidade","Natural do estado","text"],["nacionalidade","Nacionalidade","text"],["nome_pai","Nome do pai","text"],["nome_mae","Nome da mãe","text"],["marital_status","Estado civil",["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)","União estável","Mora junto"]],["data_uniao","Data da união","date"],["nome_conjuge","Nome do cônjuge","text"],["profissao","Profissão","text"],["escolaridade","Escolaridade","text"],["address","Endereço","text"],["bairro","Bairro","text"],["municipio","Município","text"],["cep","CEP","text"],["email","E-mail","email"],["data_batismo","Data do batismo","date"],["came_from_other_church","Veio de outra igreja?",SN],["previous_church","Igreja anterior","text"],["had_role","Já exerceu cargo?",SN],["previous_role","Cargo anterior","text"],["notes","Observações","area"]]],
+  membros: ["👥","Membros","members","full_name",[["numero","Número de membro","number"],["full_name","Nome completo","text",1],["phone","Telefone","tel"],["birth_date","Nascimento","date"],["sexo","Sexo",["Feminino","Masculino"],1],["cargo","Cargo atual",["Membro","Cooperador","Diácono","Diaconisa","Evangelista","Missionária","Missionário","Presbítero","Pastor","Pastora","Pastor Dirigente"]],["lideranca","Líder de departamento","@lideranca"],["status","Situação",["ativo","inativo"],1],["data_membro","Membro desde","date"],["cpf","CPF","text"],["naturalidade","Natural do estado","text"],["nacionalidade","Nacionalidade","text"],["nome_pai","Nome do pai","text"],["nome_mae","Nome da mãe","text"],["marital_status","Estado civil",["Solteiro(a)","Casado(a)","Divorciado(a)","Viúvo(a)","União estável","Mora junto"]],["data_uniao","Data da união","date"],["nome_conjuge","Nome do cônjuge","text"],["profissao","Profissão","text"],["escolaridade","Escolaridade","text"],["address","Endereço","text"],["bairro","Bairro","text"],["municipio","Município","text"],["cep","CEP","text"],["email","E-mail","email"],["data_batismo","Data do batismo","date"],["came_from_other_church","Veio de outra igreja?",SN],["previous_church","Igreja anterior","text"],["had_role","Já exerceu cargo?",SN],["previous_role","Cargo anterior","text"],["notes","Observações","area"]]],
   convertidos: ["🌱","Novos convertidos","novos_convertidos","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_nascimento","Data de nascimento","date"],["sexo","Sexo",["Feminino","Masculino"]],["data_conversao","Data da conversão","date"],["acompanhado","Em acompanhamento?",SN],["observacoes","Observações","area"]]],
   batismos: ["💧","Batismos","batismos","nome",[["nome","Nome","text",1],["sexo","Sexo",["Feminino","Masculino"],1],["data_batismo","Data do batismo","date"],["observacoes","Observações","area"]]],
   visitantes: ["🤝","Visitantes","visitantes","nome",[["nome","Nome","text",1],["telefone","Telefone","tel"],["data_nascimento","Data de nascimento","date"],["sexo","Sexo",["Feminino","Masculino"]],["data_visita","Data da visita","date"],["retornou","Retornou?",SN],["quer_acompanhamento","Deseja acompanhamento?",SN],["encaminhado_pastor","Encaminhar ao Pastor?",SN],["observacoes","Observações","area"]]],
@@ -145,8 +145,8 @@ const M = {
   cultos: ["🕊️","Cultos","cultos","data_culto",[["titulo","Culto","text",1],["data_culto","Data e hora","datetime-local",1],["descricao","Descrição","area"]]],
   frequencia: ["📋","Frequência","frequencia","criado_em",[["membro_id","Membro","@membros",1],["culto_id","Culto","@cultos",1],["presente","Presente?",SN]]],
   movimentacao: ["🔄","Movimentação","movimentacao_membros","data_movimentacao",[["membro_id","Membro","@membros",1],["tipo","Tipo",["Entrada de novo membro","Transferência de outra igreja","Transferência para outra igreja","Desligamento","Mudança de situação","Mudança de congregação","Outro"],1],["data_movimentacao","Data","date"],["motivo","Motivo","text"],["responsavel","Responsável","text"],["descricao","Descrição","area"]]],
-  ministerios: ["⛪","Ministérios","ministerios","nome",[["nome","Ministério","text",1],["responsavel","Responsável","text"],["ativo","Ativo?",SN],["descricao","Descrição","area"]]],
-  reconhecimento: ["🎖️","Reconhecimento Ministerial","reconhecimentos_ministeriais","criado_em",[["membro_id","Membro (nome completo)","@membros",1],["tipo","Tipo",["Reconhecimento","Consagração"],1],["cargo","Cargo ou função ministerial","text",1],["ministerio","Ministério (opcional)","@ministerios"],["igreja_origem","Igreja de origem (no reconhecimento)","text"],["data_consagracao","Data da consagração","date"],["data_certificado","Data do certificado da IMCA","date"],["consagrado_por","Responsável pela consagração","text"],["observacoes","Observações","area"]]],
+  ministerios: ["⛪","Departamentos","ministerios","nome",[["nome","Departamento","text",1],["responsavel","Responsável","text"],["ativo","Ativo?",SN],["descricao","Descrição","area"]]],
+  reconhecimento: ["🎖️","Reconhecimento Ministerial","reconhecimentos_ministeriais","criado_em",[["membro_id","Membro (nome completo)","@membros",1],["tipo","Tipo",["Reconhecimento","Consagração"],1],["cargo","Cargo ou função ministerial","text",1],["ministerio","Departamento (opcional)","@ministerios"],["igreja_origem","Igreja de origem (no reconhecimento)","text"],["data_consagracao","Data da consagração","date"],["data_certificado","Data do certificado da IMCA","date"],["consagrado_por","Responsável pela consagração","text"],["observacoes","Observações","area"]]],
   agenda: ["📅","Agenda","agenda","inicio",[["titulo","Evento","text",1],["inicio","Início","datetime-local",1],["fim","Fim","datetime-local"],["local","Local","text"],["responsavel","Responsável","text"],["descricao","Descrição","area"]]],
   visitas: ["🏠","Visitas pastorais","visitas_pastorais","data_visita",[["membro_id","Membro","@membros"],["data_visita","Data e hora","datetime-local"],["situacao","Situação",["agendada","realizada","pendente"],1],["familia_id","Ou família acompanhada","@familias"],["endereco","Endereço","text"],["responsavel","Responsável","text"],["motivo","Motivo da visita","area"],["observacoes","Observações","area"]]],
   familias: ["❤️","Acompanhamento familiar","acompanhamento_familiar","nome_familia",[["nome_familia","Família","text",1],["endereco","Endereço","text"],["cesta_basica","Recebe cesta básica?",SN],["observacoes","Observações","area"]]],
@@ -154,8 +154,8 @@ const M = {
   comunicados: ["📢","Comunicados","comunicados","criado_em",[["titulo","Título","text",1],["mensagem","Mensagem","area",1],["data_publicacao","Data de publicação","date"],["ativo","Ativo? (Não = arquivado)",SN]]],
   devocionais: ["📖","Devocionais","devocionais","data_publicacao",[["titulo","Título","text",1],["versiculo","Versículo bíblico","text"],["conteudo","Mensagem e reflexão","area",1],["data_publicacao","Data","date"],["ativo","Ativo?",SN]]]
 };
-const EXTRAS = {aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas"], painel:["📈","Crescimento"], historico:["📜","Histórico de alterações"], certificados:["🎓","Central de certificados"]};
-const SECRETARIA = ["reconhecimento","criancas","certificados","apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados","fichas"];
+const EXTRAS = {corpo:["📖","Corpo Eclesiástico"], aniversarios:["🎂","Aniversários"], relatorios:["📊","Relatórios"], backup:["💾","Backup"], modelos:["🖼️","Modelos"], fichas:["📝","Fichas"], painel:["📈","Crescimento"], historico:["📜","Histórico de alterações"], certificados:["🎓","Central de certificados"]};
+const SECRETARIA = ["corpo","reconhecimento","criancas","certificados","apresentacoes","membros","convertidos","batismos","visitantes","cultos","frequencia","agenda","aniversarios","comunicados","fichas"];
 const pode = k => perfil !== "secretaria" || SECRETARIA.includes(k);
 const podeEditar = k => perfil !== "pastor" || ["visitas","familias","oracao"].includes(k);
 
@@ -221,7 +221,7 @@ const GRUPOS = [
 
 async function inicio() {
   if (!perfil) return;
-  const principais = ["membros","aniversarios","criancas","convertidos","apresentacoes","batismos","fichas"];
+  const principais = ["membros","corpo","aniversarios","criancas","convertidos","apresentacoes","batismos","fichas"];
   tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${(M[k]||EXTRAS[k])[0]}</span>${(M[k]||EXTRAS[k])[1]}<em id="n_${k}"></em></button>`).join("")}</div><input id="busca" placeholder="🔍 Buscar membro pelo nome" oninput="buscarMembro(this.value)" autocomplete="off"><div id="achados"></div><div class="pendencias"><div id="painelVisitas"></div><div id="painelAgenda"></div><div id="painelNiver"></div></div>${GRUPOS.map(([titulo, cor, itens]) => {
     const chaves = itens.filter(pode);
     return chaves.length ? `<h3>${titulo}</h3><div class="grade">${chaves.map(k => {
@@ -251,6 +251,7 @@ async function abrir(k) {
     if (k === "fichas") return await telaFichas();
     if (k === "frequencia") return await telaFrequencia();
     if (k === "reconhecimento") return await telaReconhecimento();
+    if (k === "corpo") return await telaCorpo();
     if (k === "agenda") return await telaAgenda();
     if (k === "painel") return await painelCrescimento();
     if (k === "historico") return await telaHistorico();
@@ -268,7 +269,7 @@ async function abrir(k) {
     if (k === "membros") lista.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity) || 0);
     if (k === "cultos") lista.reverse();
     selecionados.clear();
-    tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Departamentos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label> <label class="bt sec" style="display:inline-block">🖼️ Importar fotos (ZIP ou imagens)<input type="file" accept=".zip,image/jpeg,image/png" multiple hidden onchange="importarFotos(this)"></label><p class="msg" id="msgFotos"></p><p class="msg" id="avisoPdf"></p>` : ""}
+    tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Grupos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label> <label class="bt sec" style="display:inline-block">🖼️ Importar fotos (ZIP ou imagens)<input type="file" accept=".zip,image/jpeg,image/png" multiple hidden onchange="importarFotos(this)"></label><p class="msg" id="msgFotos"></p><p class="msg" id="avisoPdf"></p>` : ""}
       <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="filtrar('${k}',this.value)">
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
@@ -326,6 +327,18 @@ function paraCampo(v, tipo) {
   return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
 }
 
+/* Liderança: pode marcar mais de um departamento; fica salvo separado por ";" */
+function campoLideranca(col, rotulo, valor, edita) {
+  const atuais = valor.split(";").map(t => t.trim()).filter(Boolean);
+  const caixas = nomes => nomes.map(n => `<label class="opcao"><input type="checkbox" class="caixa lid" value="${esc(n)}" ${atuais.includes(n) ? "checked" : ""} ${edita ? "" : "disabled"} onchange="this.form.elements['${col}'].value = [...this.form.querySelectorAll('.lid:checked')].map(c => c.value).join('; ')"> ${esc(n)}</label>`).join("");
+  const fixos = [...new Set(["Departamento infantil","Adolescentes","Jovens","Departamento de mulheres","Departamento de homens", ...atuais])];
+  todos("ministerios","nome").then(t => {
+    const extras = t.map(m => m.nome).filter(n => !fixos.includes(n));
+    if ($("lidExtras")) $("lidExtras").innerHTML = caixas(extras);
+  }).catch(() => {});
+  return `<fieldset><legend>${rotulo} (deixe sem marcar se não lidera)</legend><input type="hidden" name="${col}" value="${esc(valor)}">${caixas(fixos)}<div id="lidExtras"></div></fieldset>`;
+}
+
 function editar(k, id, previa, ficha) {
   const [, nome, tabela, , campos] = M[k];
   const reg = lista.find(r => r.id === id);
@@ -336,6 +349,7 @@ function editar(k, id, previa, ficha) {
     let campo;
     if (tipo === "@membros") campo = campoMembro("m_" + col, (ops || []).map(o => [o[0], o[1]]), v, col, obr);
     else if (tipo === "@pessoa") campo = `<input name="${col}" value="${esc(v)}" autocomplete="off" placeholder="Digite as primeiras letras" oninput="sugerirPessoa(this)"><div></div>`;
+    else if (tipo === "@lideranca") return campoLideranca(col, rotulo, v, podeEditar(k));
     else if (ops) campo = `<select name="${col}" ${req}><option value="">Selecione</option>${[...ops, ...(v && !ops.some(o => o[0] === v) ? [[v,v]] : [])].map(([val, t]) => `<option value="${esc(val)}" ${val === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
     else if (tipo === "area") campo = `<textarea name="${col}" rows="4" ${req}>${esc(v)}</textarea>`;
     else campo = `<input name="${col}" type="${tipo}" value="${esc(v)}" ${tipo === "date" ? 'min="1900-01-01" max="2100-12-31"' : tipo === "number" ? 'min="1" step="1"' : ""} ${req}>`;
@@ -1651,7 +1665,7 @@ async function encerrarSerie(id) {
 async function telaHistorico() {
   const {data, error} = await db.from("historico_alteracoes").select("*").order("id", {ascending:false}).limit(500);
   if (error) return falha(error);
-  const nomes = {reconhecimentos_ministeriais:"Reconhecimento ministerial", members:"Membro", novos_convertidos:"Novo convertido", batismos:"Batismo", apresentacoes_bebes:"Apresentação de bebê", visitantes:"Visitante", retornos_visitantes:"Retorno de visitante", cultos:"Culto", frequencia:"Frequência", agenda:"Agenda", agenda_series:"Programação fixa", ministerios:"Ministério", visitas_pastorais:"Visita pastoral", acompanhamento_familiar:"Família", familia_membros:"Pessoa da família", familia_atendimentos:"Atendimento à família", pedidos_oracao:"Pedido de oração", oracao_historico:"Acompanhamento de oração", comunicados:"Comunicado", devocionais:"Devocional", movimentacao_membros:"Movimentação", documentos_emitidos:"Documento", criancas:"Criança"};
+  const nomes = {reconhecimentos_ministeriais:"Reconhecimento ministerial", members:"Membro", novos_convertidos:"Novo convertido", batismos:"Batismo", apresentacoes_bebes:"Apresentação de bebê", visitantes:"Visitante", retornos_visitantes:"Retorno de visitante", cultos:"Culto", frequencia:"Frequência", agenda:"Agenda", agenda_series:"Programação fixa", ministerios:"Departamento", visitas_pastorais:"Visita pastoral", acompanhamento_familiar:"Família", familia_membros:"Pessoa da família", familia_atendimentos:"Atendimento à família", pedidos_oracao:"Pedido de oração", oracao_historico:"Acompanhamento de oração", comunicados:"Comunicado", devocionais:"Devocional", movimentacao_membros:"Movimentação", documentos_emitidos:"Documento", criancas:"Criança"};
   tela(`${voltar}<h2>Histórico de alterações</h2><p>Os 500 registros mais recentes.</p>
     <input placeholder="Pesquisar por nome ou quem alterou" oninput="const q=chaveNome(this.value);document.querySelectorAll('#hist tr').forEach(l=>l.style.display=chaveNome(l.textContent).includes(q)?'':'none')">
     <div class="area"><table><tbody id="hist">${data.map(h => `<tr><td><b>${esc(h.quem_nome)}</b> ${h.acao}: ${esc(nomes[h.tabela] || h.tabela)}${h.registro ? " – " + esc(h.registro) : ""}<br><small>${new Date(h.quando).toLocaleString("pt-BR")}${h.campos ? " • campos: " + esc(h.campos) : ""}</small></td></tr>`).join("") || "<tr><td>Nenhuma alteração registrada ainda.</td></tr>"}</tbody></table></div>`);
@@ -1684,7 +1698,7 @@ async function mudarFuncao(vinculo, id) {
   telaMinisterio(id).catch(falha);
 }
 async function tirarDoMinisterio(vinculo, id) {
-  if (!confirm("Remover do ministério? O cadastro do membro não é apagado.")) return;
+  if (!confirm("Remover do departamento? O cadastro do membro não é apagado.")) return;
   const r = await db.from("ministry_members").delete().eq("id", vinculo);
   if (r.error) return alert("Não foi possível remover: " + r.error.message);
   telaMinisterio(id).catch(falha);
@@ -1809,14 +1823,14 @@ async function importarCertificados(input) {
     aviso.textContent = `✅ ${feitos} certificado(s) anexado(s).${jaTinham ? ` ${jaTinham} já tinham.` : ""}${fora.length ? " Não anexados: " + fora.join("; ") : ""}`;
   } catch (e) { aviso.textContent = "Não foi possível importar: " + e.message; }
 }
-/* Ao salvar: vincula ao ministério escolhido e pergunta antes de trocar o cargo do membro */
+/* Ao salvar: vincula ao departamento escolhido e pergunta antes de trocar o cargo do membro */
 async function depoisDoReconhecimento(r) {
   if (r.ministerio) {
     const [ministerios, vinculos] = await Promise.all([todos("ministerios","nome"), todos("ministry_members")]).catch(() => [[], []]);
     const m = ministerios.find(x => x.nome === r.ministerio);
     if (m && !vinculos.some(v => v.ministry_id === m.id && v.member_id === r.membro_id)) {
       const {error} = await db.from("ministry_members").insert({ministry_id:m.id, member_id:r.membro_id, function_name:r.cargo, joined_at:r.data_certificado || null});
-      if (error) alert("Registro salvo, mas não foi possível vincular ao ministério: " + error.message);
+      if (error) alert("Registro salvo, mas não foi possível vincular ao departamento: " + error.message);
     }
   }
   const {data:m} = await db.from("members").select("full_name, cargo").eq("id", r.membro_id).single();
@@ -1834,6 +1848,34 @@ async function historicoMinisterial(membro) {
 async function ministerialDoMembro(membro) {
   const regs = (await todos("reconhecimentos_ministeriais","criado_em")).filter(r => r.membro_id === membro);
   if (regs.length && $("f")) $("f").insertAdjacentHTML("afterend", `<h3>Cargos e documentos ministeriais</h3><div class="area"><table><tbody>${regs.map(linhaMin).join("")}</tbody></table></div>`);
+}
+
+/* ===== Corpo Eclesiástico: vem do "Cargo atual" do cadastro, sem duplicar ninguém ===== */
+const CARGOS_CORPO = [["Cooperador","cooperador"],["Diácono","diacono"],["Diaconisa","diaconisa"],["Evangelista","evangelista"],["Missionária","missionaria"],["Missionário","missionario"],["Presbítero","presbiter"],["Pastor","pastor"]];
+let corpo = [], lideres = [];
+async function telaCorpo() {
+  tela("<p>Carregando...</p>");
+  const [membros, regs] = await Promise.all([todos("members","full_name"), todos("reconhecimentos_ministeriais","criado_em").catch(() => [])]);
+  lista = membros;
+  lideres = membros.filter(m => m.lideranca && String(m.status || "").toLowerCase() === "ativo");
+  const origem = new Map(regs.map(r => [r.membro_id, r.tipo === "Consagração" ? "Consagrado(a) pela IMCA" : r.igreja_origem]));
+  corpo = membros.filter(m => String(m.status || "").toLowerCase() === "ativo").map(m => ({...m, grupo:CARGOS_CORPO.find(c => chaveNome(m.cargo).startsWith(c[1]))?.[0], origem:origem.get(m.id)})).filter(m => m.grupo);
+  tela(`${voltar}<h2>📖 Corpo Eclesiástico</h2><p><b>${corpo.length}</b> pessoa(s)</p>
+    <p>Para incluir ou mudar alguém, altere o "Cargo atual" no cadastro do membro.</p>
+    <label>Cargo<select id="ceCargo" onchange="filtrarCorpo()"><option value="">Todos</option>${CARGOS_CORPO.map(([t]) => `<option value="${t}">${t} (${corpo.filter(m => m.grupo === t).length})</option>`).join("")}<option value="lider">Liderança de departamentos (${lideres.length})</option></select></label>
+    <input id="ceBusca" placeholder="Pesquisar nome" oninput="filtrarCorpo()">
+    <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button><div id="ceLista"></div>`);
+  filtrarCorpo();
+}
+function filtrarCorpo() {
+  const cargo = $("ceCargo").value, q = chaveNome($("ceBusca").value);
+  $("ceLista").innerHTML = CARGOS_CORPO.filter(([t]) => !cargo || t === cargo).map(([t]) => {
+    const gente = corpo.filter(m => m.grupo === t && chaveNome(m.full_name).includes(q));
+    return gente.length ? `<h3>${t} (${gente.length})</h3><div class="area"><table><tbody>${gente.map(m => `<tr><td>${esc(m.full_name)}${chaveNome(m.cargo) !== chaveNome(t) ? `<br><small>${esc(m.cargo)}</small>` : ""}${m.origem ? `<br><small>${esc(m.origem)}</small>` : ""}</td><td>${esc(m.phone)}</td><td class="semimp"><button class="bt sec" onclick="editar('membros','${m.id}')">${podeEditar("membros") ? "Abrir ficha" : "Ver"}</button></td></tr>`).join("")}</tbody></table></div>` : "";
+  }).join("");
+  const chefes = !cargo || cargo === "lider" ? lideres.filter(m => chaveNome(m.full_name).includes(q)) : [];
+  if (chefes.length) $("ceLista").innerHTML += `<h3>Liderança de departamentos (${chefes.length})</h3><div class="area"><table><tbody>${chefes.map(m => `<tr><td>${esc(m.full_name)}<br><small>${esc(m.lideranca)}</small></td><td>${esc(m.phone)}</td><td class="semimp"><button class="bt sec" onclick="editar('membros','${m.id}')">${podeEditar("membros") ? "Abrir ficha" : "Ver"}</button></td></tr>`).join("")}</tbody></table></div>`;
+  if (!$("ceLista").innerHTML) $("ceLista").innerHTML = "<p>Ninguém encontrado.</p>";
 }
 
 /* ===== Central de certificados ===== */
