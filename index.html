@@ -278,6 +278,7 @@ async function abrir(k) {
       ${DOCS[k] ? `<label><input type="checkbox" class="caixa" onchange="selecionarTodosDocs(this.checked)"> Selecionar todos</label>
       <button class="bt sec" onclick="baixarSelecionados('${k}','pdf',this)">Certificados em um PDF</button>
       ${k === "membros" ? `<button class="bt sec" onclick="baixarSelecionados('${k}','png',this)">Carteirinhas em uma pasta (ZIP)</button>` : ""}
+      ${k === "membros" && podeEditar(k) ? `<button class="bt" onclick="publicarTodos(this)">📲 Publicar documentos de todos</button>` : ""}
       <p class="msg" id="msgLote"></p>` : ""}
       <div class="area"><table><thead><tr>${campos.slice(0, k === "membros" || k === "criancas" || k === "movimentacao" ? 4 : 3).map(c => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody id="linhas"></tbody></table></div>${k === "membros" ? `<div id="paginas"></div>` : ""}`);
     pagina = 0;
@@ -1327,12 +1328,51 @@ async function gerarArquivo(c, tipo) {
 }
 const DOCS = {membros:[["Carteirinha","carteirinha"],["Certificado de membro","membro"]], batismos:[["Certificado de batismo","batismo"]], apresentacoes:[["Certificado de apresentação","apresentacao"]]};
 
+/* Batizado na IMCA = tem registro na aba Batismos (a data no cadastro pode ser de outra igreja) */
+const batismoAqui = (m, batismos) => batismos.find(b => b.membro_id === m.id || (!b.membro_id && chaveNome(b.nome) === chaveNome(m.full_name)));
 const carregarFontes = () => Promise.all(['700 30px "Jost"','400 20px "Source Serif 4"','700 20px "Source Serif 4"','400 15px "Borel"','700 14px "Cormorant Garamond"'].map(f => document.fonts.load(f)));
 const selecionados = new Set();
 function selecionarTodosDocs(sim) {
   // em Membros, "todos" vale para as páginas todas, não só para os 20 da tela
   if ($("paginas")) filtrados.forEach(r => sim ? selecionados.add(r.id) : selecionados.delete(r.id));
   document.querySelectorAll(".doc").forEach(c => { c.checked = sim; sim ? selecionados.add(c.value) : selecionados.delete(c.value); });
+}
+/* Entrega carteirinha e certificados na área de cada membro ativo. Não cria login nem envia mensagem. */
+async function publicarTodos(botao) {
+  if (!confirm("Publicar a carteirinha e os certificados de todos os membros ativos?\n\nDeixe esta tela aberta até terminar. Pode levar vários minutos.")) return;
+  const msg = $("msgLote");
+  botao.disabled = true;
+  const pendencias = [];
+  let feitos = 0;
+  try {
+    const membros = (await todos("members","full_name")).filter(m => !semNome(m) && String(m.status || "").toLowerCase() === "ativo");
+    const batismos = await todos("batismos","nome");
+    await carregarFontes();
+    for (const [n, m] of membros.entries()) {
+      msg.textContent = `Publicando ${n + 1} de ${membros.length}: ${m.full_name}`;
+      const batismo = batismoAqui(m, batismos), dataBatismo = batismo && (batismo.data_batismo || m.data_batismo);
+      const faltas = [];
+      const lista = [["carteirinha","Carteirinha", m.birth_date ? "" : "data de nascimento"],
+        ["membro","Certificado de membro", !m.sexo ? "sexo" : !m.data_membro ? "data de entrada (Membro desde)" : ""],
+        ...(batismo ? [["batismo","Certificado de batismo", !m.sexo ? "sexo" : !dataBatismo ? "data do batismo" : ""]] : [])];
+      let algum = false;
+      for (const [tipo, titulo, falta] of lista) {
+        if (falta) { faltas.push(`${titulo}: falta ${falta}`); continue; }
+        try {
+          const c = tipo === "carteirinha" ? await carteirinha(m) : await certificado(tipo, tipo === "batismo" ? {...m, data_batismo:dataBatismo} : m);
+          const ext = tipo === "carteirinha" ? "png" : "pdf";
+          const {error} = await db.storage.from("documentos").upload(`${m.id}/${tipo}.${ext}`, await gerarArquivo(c, tipo), {upsert:true, contentType:ext === "png" ? "image/png" : "application/pdf"});
+          if (error) throw error;
+          algum = true;
+        } catch (e) { faltas.push(`${titulo}: ${e.message}`); }
+      }
+      if (algum) feitos++;
+      if (faltas.length) pendencias.push(`${m.full_name} — ${faltas.join("; ")}`);
+    }
+    msg.innerHTML = `✅ Terminado. ${feitos} membro(s) com documentos publicados.` +
+      (pendencias.length ? `<details><summary>${pendencias.length} com pendência (toque para ver)</summary>${pendencias.map(esc).join("<br>")}</details>` : "");
+  } catch (e) { msg.textContent = `Parou depois de ${feitos} membro(s): ${e.message}. Toque de novo para continuar.`; }
+  botao.disabled = false;
 }
 async function baixarSelecionados(k, formato, botao) {
   const msg = $("msgLote");
@@ -1343,10 +1383,11 @@ async function baixarSelecionados(k, formato, botao) {
   let pdf = null, feitos = 0;
   try {
     await carregarFontes();
+    const batismos = k === "membros" && formato !== "png" ? await todos("batismos","nome") : [];
     for (const [n, r] of escolhidos.entries()) {
       const nome = r.full_name || r.nome;
       msg.textContent = `Gerando ${n + 1} de ${escolhidos.length}...`;
-      const tipos = formato === "png" ? ["carteirinha"] : k === "membros" ? ["membro", ...(r.data_batismo ? ["batismo"] : [])] : [DOCS[k][0][1]];
+      const tipos = formato === "png" ? ["carteirinha"] : k === "membros" ? ["membro", ...(batismoAqui(r, batismos) ? ["batismo"] : [])] : [DOCS[k][0][1]];
       for (const tipo of tipos) {
         try {
           if (tipo === "carteirinha") {
@@ -2113,11 +2154,9 @@ let docsCentral = [];
 async function telaCertificados() {
   const [membros, batismos, apresentacoes] = await Promise.all([todos("members","full_name"), todos("batismos","nome"), todos("apresentacoes_bebes","data_apresentacao")]);
   const ativosL = membros.filter(m => !semNome(m) && String(m.status || "").toLowerCase() === "ativo");
-  const batizados = new Set(batismos.map(b => chaveNome(b.nome)));
   docsCentral = [
     ...ativosL.flatMap(m => [{tipo:"carteirinha", k:"membros", r:m}, {tipo:"membro", k:"membros", r:m}]),
     ...batismos.map(r => ({tipo:"batismo", k:"batismos", r})),
-    ...ativosL.filter(m => m.data_batismo && !batizados.has(chaveNome(m.full_name))).map(r => ({tipo:"batismo", k:"membros", r})),
     ...apresentacoes.map(r => ({tipo:"apresentacao", k:"apresentacoes", r}))
   ].sort((a, b) => String(a.r.full_name || a.r.nome).localeCompare(String(b.r.full_name || b.r.nome), "pt-BR"));
   tela(`${voltar}<h2>Central de certificados</h2>
@@ -2240,13 +2279,18 @@ async function documentos(k, id) {
   tela(`<button class="bt sec" onclick="abrir('${k}')">Voltar</button><h2>Documentos de ${esc(nome)}</h2><div id="docs"></div>`);
   await Promise.all(['700 30px "Jost"','400 20px "Source Serif 4"','700 20px "Source Serif 4"','400 15px "Borel"','700 14px "Cormorant Garamond"'].map(f => document.fonts.load(f)));
   const lista = [...DOCS[k]];
-  if (k === "membros" && r.data_batismo) lista.push(["Certificado de batismo","batismo"]);
+  let batismo = null, donoId = k === "membros" ? r.id : r.membro_id;
+  try {
+    if (k === "membros") batismo = batismoAqui(r, await todos("batismos","nome"));
+    else if (k === "batismos" && !donoId) { const iguais = (await todos("members","full_name")).filter(m => chaveNome(m.full_name) === chaveNome(r.nome)); if (iguais.length === 1) donoId = iguais[0].id; }
+  } catch (e) { console.warn("batismo", e); }
+  if (batismo) lista.push(["Certificado de batismo","batismo"]);
   for (const [titulo, tipo] of lista) {
     const bloco = document.createElement("div");
     bloco.innerHTML = `<h3>${titulo}</h3>`;
     $("docs")?.append(bloco);
     try {
-      const c = tipo === "carteirinha" ? await carteirinha(r) : await certificado(tipo, r);
+      const c = tipo === "carteirinha" ? await carteirinha(r) : await certificado(tipo, batismo && tipo === "batismo" ? {...r, data_batismo:batismo.data_batismo || r.data_batismo} : r);
       c.style.cssText = "width:100%;max-width:640px;display:block;margin-bottom:8px";
       const b = document.createElement("button");
       b.className = "bt";
@@ -2257,8 +2301,8 @@ async function documentos(k, id) {
       const [mime, ext] = tipo === "carteirinha" ? ["image/png", "png"] : ["application/pdf", "pdf"];
       envioZap(bloco, {preparar:() => gerarArquivo(c, tipo), caminho:`envios/${r.id}/${tipo}.${ext}`, mime, nome:`${arquivo}.${ext}`,
         telefone:r.phone || r.telefone || "", texto:`Olá! Segue ${tipo === "carteirinha" ? "a carteirinha" : "o " + titulo.toLowerCase()} de ${nome}. Baixe aqui (o link vale 7 dias):`});
-      if (k === "membros") {
-        const {error: erroPub} = await db.storage.from("documentos").upload(`${r.id}/${tipo}.${tipo === "carteirinha" ? "png" : "pdf"}`,
+      if (k === "membros" || (k === "batismos" && donoId)) {
+        const {error: erroPub} = await db.storage.from("documentos").upload(`${donoId}/${tipo}.${tipo === "carteirinha" ? "png" : "pdf"}`,
           await gerarArquivo(c, tipo), {upsert:true, contentType:tipo === "carteirinha" ? "image/png" : "application/pdf"});
         bloco.insertAdjacentHTML("beforeend", `<p>${erroPub ? "Não publicado na área do membro: " + esc(erroPub.message) : "✅ Disponível na área do membro"}</p>`);
       }
@@ -2800,27 +2844,33 @@ async function areaMembro() {
   const [docs, avisos, agenda, devos] = await Promise.all([
     db.storage.from("documentos").list(m.id),
     db.from("comunicados").select("*").order("criado_em", {ascending:false}).limit(20),
-    db.from("agenda").select("*").gte("inicio", new Date(hoje() + "T00:00:00").toISOString()).order("inicio").limit(30),
+    db.from("agenda").select("*").gte("inicio", new Date(hoje() + "T00:00:00").toISOString()).order("inicio").limit(60),
     db.from("devocionais").select("*").order("data_publicacao", {ascending:false}).limit(5)
   ]);
-  const nomes = {"carteirinha.png":"Carteirinha (PNG)", "membro.pdf":"Certificado de membro (PDF)", "batismo.pdf":"Certificado de batismo (PDF)"};
-  const meus = (docs.data || []).filter(a => nomes[a.name]);
+  const tem = nome => (docs.data || []).some(a => a.name === nome);
+  const documento = (arquivo, imagem, rotulo, nome) => tem(arquivo)
+    ? `<div id="${imagem}"></div><button class="bt" onclick="baixarMeu('${m.id}','${arquivo}')">Baixar ${rotulo}</button>`
+    : `<p>${nome}: ainda não publicado. Procure a Secretaria.</p>`;
+  const diaDe = a => new Date(a.inicio).toLocaleDateString("en-CA");
+  const limite = new Date(); limite.setDate(limite.getDate() + 6);
+  const cartao = a => `<div class="niver"><div style="white-space:pre-line">${diaDe(a) === hoje() ? "🔔 HOJE\n" : ""}<b>${esc(a.titulo)}</b>\n📅 ${esc(new Date(a.inicio).toLocaleDateString("pt-BR", {weekday:"long"}))}, ${esc(mostra(a.inicio,"datetime-local"))}${a.local ? "\n📍 " + esc(a.local) : ""}${a.descricao ? "\n" + esc(a.descricao) : ""}</div></div>`;
+  const eventos = (agenda.data || []).filter(a => a.ativo !== false);
+  const semana = eventos.filter(a => diaDe(a) <= limite.toLocaleDateString("en-CA"));
+  const fimMes = new Date(); fimMes.setDate(fimMes.getDate() + 30);
+  const doMes = eventos.filter(a => diaDe(a) <= fimMes.toLocaleDateString("en-CA"));
   const niverHoje = m.birth_date && faltam(m.birth_date) === 0;
   tela(`<h2>Olá, ${esc(m.full_name.trim().split(/\s+/)[0])}!</h2>
     ${niverHoje ? `<div class="niver"><div style="white-space:pre-line">${esc(personalizar(MSG_NIVER, m.full_name))}</div></div>` : ""}
-    <h3>Meus documentos</h3><div id="carteira"></div>
-    ${meus.map(a => `<button class="bt" onclick="baixarMeu('${m.id}','${a.name}')">Baixar ${nomes[a.name]}</button>`).join("") || "<p>Seus documentos ainda não foram publicados. Procure a Secretaria.</p>"}
-    <h3>Comunicados</h3>${(avisos.data || []).map(c => `<div class="niver"><div style="white-space:pre-line"><b>${esc(c.titulo)}</b>\n${esc(c.mensagem)}</div></div>`).join("") || "<p>Nenhum comunicado.</p>"}
-    <h3>Próximos eventos</h3>${(agenda.data || []).map(a => `<div class="niver"><div style="white-space:pre-line">${new Date(a.inicio).toLocaleDateString("en-CA") === hoje() ? "🔔 HOJE\n" : ""}<b>${esc(a.titulo)}</b>\n📅 ${esc(mostra(a.inicio,"datetime-local"))}${a.local ? "\n📍 " + esc(a.local) : ""}${a.descricao ? "\n" + esc(a.descricao) : ""}</div></div>`).join("") || "<p>Nenhum evento agendado.</p>"}
+    <h3>Minha carteirinha</h3>${documento("carteirinha.png", "carteira", "carteirinha", "Carteirinha")}
+    <h3>Meu certificado de membro</h3>${documento("membro.pdf", "certificado", "certificado de membro", "Certificado de membro")}
+    ${tem("batismo.pdf") ? `<h3>Meu certificado de batismo</h3>${documento("batismo.pdf", "certBatismo", "certificado de batismo", "Certificado de batismo")}` : ""}
+    <h3>Programação da semana</h3>${semana.map(cartao).join("") || "<p>Nenhuma programação nos próximos 7 dias.</p>"}
     <h3>Devocionais</h3>${(devos.data || []).map(d => `<div class="niver"><div style="white-space:pre-line"><b>${esc(d.titulo)}</b>${d.data_publicacao ? " · " + esc(mostra(d.data_publicacao,"date")) : ""}${d.versiculo ? "\n<i>" + esc(d.versiculo) + "</i>" : ""}\n${esc(d.conteudo)}</div></div>`).join("") || "<p>Nenhum devocional publicado.</p>"}
     <h3>Pedido de oração</h3><form id="fo">
       <label>Escreva o seu pedido<textarea name="pedido" rows="4" maxlength="1000" required></textarea></label>
       <button class="bt">Enviar pedido</button><p class="msg" id="msgOracao"></p></form>
-    <h3>Meus contatos</h3><form id="fc">
-      <label>Telefone<input name="phone" type="tel" value="${esc(m.phone)}"></label>
-      <label>E-mail de contato<input name="email" type="email" value="${esc(m.email)}"></label>
-      <label>Endereço<input name="address" value="${esc(m.address)}"></label>
-      <button class="bt">Salvar contatos</button><p class="msg" id="msg"></p></form>`);
+    <h3>Comunicados</h3>${(avisos.data || []).map(c => `<div class="niver"><div style="white-space:pre-line"><b>${esc(c.titulo)}</b>\n${esc(c.mensagem)}</div></div>`).join("") || "<p>Nenhum comunicado.</p>"}
+    <details><summary>📅 Ver todos os eventos do mês</summary>${doMes.map(cartao).join("") || "<p>Nenhum evento agendado.</p>"}</details>`);
   $("fo").onsubmit = async e => {
     e.preventDefault();
     const botao = e.target.querySelector(".bt");
@@ -2831,16 +2881,21 @@ async function areaMembro() {
     e.target.reset();
     $("msgOracao").textContent = "✅ Pedido enviado. Vamos orar por você.";
   };
-  $("fc").onsubmit = async e => {
-    e.preventDefault();
-    const f = e.target.elements;
-    const {error} = await db.rpc("atualizar_meus_contatos", {p_telefone:f.phone.value, p_email:f.email.value, p_endereco:f.address.value});
-    $("msg").textContent = error ? "Não foi possível salvar: " + error.message : "Contatos atualizados.";
-  };
-  if (meus.some(a => a.name === "carteirinha.png")) {
-    const {data: img} = await db.storage.from("documentos").download(`${m.id}/carteirinha.png`);
-    if (img && $("carteira")) $("carteira").innerHTML = `<img alt="Minha carteirinha" style="width:100%;max-width:640px" src="${URL.createObjectURL(img)}">`;
+  const baixarDoc = nome => db.storage.from("documentos").download(`${m.id}/${nome}`);
+  const mostrar = (id, src, alt) => { if ($(id)) $(id).innerHTML = `<img alt="${alt}" style="width:100%;max-width:640px" src="${src}">`; };
+  if (tem("carteirinha.png")) {
+    const {data: img} = await baixarDoc("carteirinha.png");
+    if (img) mostrar("carteira", URL.createObjectURL(img), "Minha carteirinha");
   }
+  for (const [nome, id, alt] of [["membro.pdf","certificado","Meu certificado de membro"], ["batismo.pdf","certBatismo","Meu certificado de batismo"]]) if (tem(nome)) try {
+    const {data: arq} = await baixarDoc(nome);
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pagina = await (await pdfjsLib.getDocument({data:await arq.arrayBuffer()}).promise).getPage(1);
+    const vista = pagina.getViewport({scale:1280 / pagina.getViewport({scale:1}).width});
+    const c = document.createElement("canvas"); c.width = vista.width; c.height = vista.height;
+    await pagina.render({canvasContext:c.getContext("2d"), viewport:vista}).promise;
+    mostrar(id, c.toDataURL("image/jpeg", .9), alt);
+  } catch (e) { console.warn(nome, e); }
 }
 async function baixarMeu(id, nome) {
   const {data, error} = await db.storage.from("documentos").download(`${id}/${nome}`);
