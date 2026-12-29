@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="google" content="notranslate">
 <title>IMCA | Gestão de Membros</title>
+<link rel="manifest" href="manifest.webmanifest">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link href="https://fonts.googleapis.com/css2?family=Borel&family=Cormorant+Garamond:wght@700&family=Jost:wght@700&family=Source+Serif+4:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -488,7 +489,7 @@ function filtrar(k, busca) {
         <label style="display:inline-block;margin-right:10px"><input type="checkbox" class="caixa" onchange="marcarBatismo('${dia}', this.checked)"> Selecionar este batismo</label>
         <button class="bt sec" onclick="certificadosDoBatismo('${dia}', this)">📜 Certificados deste batismo (PDF)</button></td></tr>`;
     }
-    return titulo + `<tr>${campos.slice(0, k === "membros" || k === "criancas" || k === "movimentacao" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${k === "batismos" ? `data-batismo="${r.data_batismo || ""}"` : ""} ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}${k === "membros" && c[0] === "full_name" && ordemMembros === "entrada" ? `<br><small>${r.data_membro ? "Entrada: " + mostra(r.data_membro, "date") : "Sem data de entrada"}</small>` : ""}${k === "membros" && c[0] === "full_name" && inativo(r) ? `<br><small style="color:#b91c1c"><b>Inativo</b></small>` : ""}${k === "membros" && c[0] === "full_name" ? ` <button class="bt sec" onclick="verCadastro('${r.id}')">👁️ Ver cadastro</button>` : ""}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${botaoApagar(k, r)}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+    return titulo + `<tr>${campos.slice(0, k === "membros" || k === "criancas" || k === "movimentacao" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${k === "batismos" ? `data-batismo="${r.data_batismo || ""}"` : ""} ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}${k === "membros" && c[0] === "full_name" && ordemMembros === "entrada" ? `<br><small>${r.data_membro ? "Entrada: " + mostra(r.data_membro, "date") : "Sem data de entrada"}</small>` : ""}${k === "membros" && c[0] === "full_name" && inativo(r) ? `<br><small style="color:#b91c1c"><b>Inativo</b></small>` : ""}${k === "membros" && c[0] === "full_name" ? ` <button class="bt sec" onclick="verCadastro('${r.id}')">👁️ Ver cadastro</button>` : ""}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${botaoApagar(k, r)}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>${botaoNotificar(k === "agenda" ? "evento" : "comunicado", r.id)}` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="5">Nenhum registro encontrado.</td></tr>`;
   if (k === "membros" && visiveis.length) marcarFichas(visiveis);
   if (k === "movimentacao") linhasSemRegistro(busca);
@@ -792,7 +793,7 @@ Que o Senhor continue abençoando seus caminhos, renovando suas forças e realiz
 Que nunca faltem saúde, paz, alegria e a presença de Deus!
 Com carinho,
 Família IMCA e Pastor Felipe. ❤️`;
-let niver = [], envios = null, mesCal = null;
+let niver = [], envios = null, mesCal = null, comPush = new Set();
 const personalizar = (texto, nome) => texto.replaceAll("{nome}", String(nome || "").trim().split(/\s+/)[0]);
 const modeloNiver = () => { try { return localStorage.getItem("msgNiver") || MSG_NIVER; } catch { return MSG_NIVER; } };
 const guardarModelo = t => { try { t.trim() ? localStorage.setItem("msgNiver", t) : localStorage.removeItem("msgNiver"); } catch {} };
@@ -813,6 +814,8 @@ async function carregarNiver() {
   niver = (await ativos()).filter(m => m.birth_date);
   const {data, error} = await db.from("envios_aniversario").select("*").eq("ano", +hoje().slice(0,4));
   envios = error ? null : new Map(data.map(e => [e.membro_id, e]));
+  const push = await db.rpc("membros_com_notificacao");
+  comPush = new Set(push.error ? [] : push.data);
 }
 const diaMes = m => m.birth_date.slice(8,10) + "/" + m.birth_date.slice(5,7);
 
@@ -824,7 +827,7 @@ function cartaoNiver(m) {
     : `<button class="bt" onclick="abrirNiver('${m.id}')">${e ? "Abrir novamente" : "Enviar mensagem pelo WhatsApp"}</button>
        ${envios && !e ? `<button class="bt sec" id="ok_${m.id}" onclick="confirmarNiver(this,'${m.id}')" hidden>Confirmar que enviei</button>` : ""}`;
   return `<div class="niver"><div class="foto" data-foto="${esc(String(m.photo_url || "").startsWith(m.id) ? m.photo_url : "")}">👤</div>
-    <div><b>${esc(m.full_name)}</b><br>🎂 ${diaMes(m)}${ehHoje ? " – hoje" : ""}<br><small>${situacao}</small><br>${botoes}</div></div>`;
+    <div><b>${esc(m.full_name)}</b><br>🎂 ${diaMes(m)}${ehHoje ? " – hoje" : ""}<br><small>${comPush.has(m.id) ? "🔔 Recebe a notificação automática" : "Sem notificação ativada: envie pelo WhatsApp"}</small><br><small>${situacao}</small><br>${botoes}</div></div>`;
 }
 async function mostrarFotos() {
   for (const el of document.querySelectorAll("[data-foto]")) {
@@ -1770,7 +1773,7 @@ async function telaAgenda(passo, anual) {
     grade = `<div class="calendario">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(x => `<em>${x}</em>`).join("")}${celulas.join("")}</div>`;
   }
   const cartao = e => `<tr><td class="${e.ativo === false ? "cancelado" : ""}"><b>${esc(e.titulo)}</b><br>${esc(mostra(e.inicio,"datetime-local"))}${e.local ? " • " + esc(e.local) : ""}${e.responsavel ? "<br>Responsável: " + esc(e.responsavel) : ""}${e.descricao ? "<br>" + esc(e.descricao) : ""}${e.ativo === false ? "<br>CANCELADO" : ""}</td>
-    <td><button class="bt sec" onclick="editar('agenda','${e.id}')">${podeEditar("agenda") ? (e.serie_id ? "Editar só este" : "Editar") : "Ver"}</button>${e.serie_id && podeEditar("agenda") ? `<button class="bt sec" onclick="editarSerie('${e.serie_id}','${e.data_serie}')">Editar este e os próximos</button>` : ""}${e.ativo === false ? "" : `<button class="bt" onclick="avisar('agenda','${e.id}')">WhatsApp</button>`}${podeEditar("agenda") ? `<button class="bt sec" onclick="cancelarEvento('${e.id}',${e.ativo === false})">${e.ativo === false ? "Reativar" : "Cancelar evento"}</button>` : ""}</td></tr>`;
+    <td><button class="bt sec" onclick="editar('agenda','${e.id}')">${podeEditar("agenda") ? (e.serie_id ? "Editar só este" : "Editar") : "Ver"}</button>${e.serie_id && podeEditar("agenda") ? `<button class="bt sec" onclick="editarSerie('${e.serie_id}','${e.data_serie}')">Editar este e os próximos</button>` : ""}${e.ativo === false ? "" : `<button class="bt" onclick="avisar('agenda','${e.id}')">WhatsApp</button>${botaoNotificar("evento", e.id)}`}${podeEditar("agenda") ? `<button class="bt sec" onclick="cancelarEvento('${e.id}',${e.ativo === false})">${e.ativo === false ? "Reativar" : "Cancelar evento"}</button>` : ""}</td></tr>`;
   tela(`${voltar}<h2>Agenda</h2>${podeEditar("agenda") ? `<button class="bt" onclick="editar('agenda')">Novo evento</button>` : ""}
     ${temSeries ? `<button class="bt sec" onclick="telaSeries().catch(falha)">🔁 Programações fixas</button>` : ""}
     <button class="bt sec" onclick="telaAgenda(0, ${!agendaAno}).catch(falha)">Ver ${agendaAno ? "o mês" : "o ano"}</button>
@@ -2833,6 +2836,48 @@ function telaTrocarSenha(email) {
   };
 }
 
+/* ===== Notificações no celular (sem custo) ===== */
+async function prepararNotificacoes() {
+  const area = $("avisos");
+  if (!area) return;
+  if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)) {
+    const apple = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    area.innerHTML = `<p>🔔 ${apple ? "Para receber notificações no iPhone: toque em Compartilhar, depois em <b>Adicionar à Tela de Início</b>, e abra o app pelo novo ícone." : "Este navegador não aceita notificações."}</p>`;
+    return;
+  }
+  try {
+    await navigator.serviceWorker.register("sw.js");
+    const registro = await navigator.serviceWorker.ready;
+    const {data, error} = await db.functions.invoke("notificar", {body:{tipo:"chave"}});
+    if (error) throw error;
+    const chave = Uint8Array.from(atob(data.chave.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    const salvar = async inscricao => {
+      const k = inscricao.toJSON();
+      const r = await db.rpc("salvar_inscricao", {p_endpoint:k.endpoint, p_p256dh:k.keys.p256dh, p_auth:k.keys.auth});
+      if (r.error) throw r.error;
+      area.innerHTML = "<p>🔔 Notificações ativadas neste celular.</p>";
+    };
+    const atual = await registro.pushManager.getSubscription();
+    if (atual && Notification.permission === "granted") return await salvar(atual);
+    area.innerHTML = `<button class="bt" id="btAvisos">🔔 Ativar notificações</button><p class="msg" id="msgAvisos"></p>`;
+    $("btAvisos").onclick = async () => {
+      try {
+        if (await Notification.requestPermission() !== "granted") return $("msgAvisos").textContent = "Notificações bloqueadas. Libere nas configurações do celular.";
+        await salvar(await registro.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:chave}));
+      } catch (e) { $("msgAvisos").textContent = "Não foi possível ativar: " + e.message; }
+    };
+  } catch (e) { console.warn("notificações", e); }
+}
+async function notificar(tipo, id, botao) {
+  if (!confirm("Enviar notificação para todos que ativaram no celular?")) return;
+  botao.disabled = true;
+  const {data, error} = await db.functions.invoke("notificar", {body:{tipo, id}});
+  botao.disabled = false;
+  if (error) return alert("Não foi possível enviar: " + await erroDaFuncao(error));
+  alert(data.enviadas ? `Notificação enviada para ${data.enviadas} aparelho(s).` : "Ninguém recebeu: nenhum celular ativou as notificações ainda.");
+}
+const botaoNotificar = (tipo, id) => ["administrativo","secretaria"].includes(perfil) ? `<button class="bt" onclick="notificar('${tipo}','${id}',this)">🔔 Notificar</button>` : "";
+
 /* ===== Área do membro ===== */
 async function areaMembro() {
   $("menu").hidden = true;
@@ -2861,6 +2906,7 @@ async function areaMembro() {
   const niverHoje = m.birth_date && faltam(m.birth_date) === 0;
   tela(`<h2>Olá, ${esc(m.full_name.trim().split(/\s+/)[0])}!</h2>
     ${niverHoje ? `<div class="niver"><div style="white-space:pre-line">${esc(personalizar(MSG_NIVER, m.full_name))}</div></div>` : ""}
+    <div id="avisos"></div>
     <h3>Minha carteirinha</h3>${documento("carteirinha.png", "carteira", "carteirinha", "Carteirinha")}
     <h3>Meu certificado de membro</h3>${documento("membro.pdf", "certificado", "certificado de membro", "Certificado de membro")}
     ${tem("batismo.pdf") ? `<h3>Meu certificado de batismo</h3>${documento("batismo.pdf", "certBatismo", "certificado de batismo", "Certificado de batismo")}` : ""}
@@ -2871,6 +2917,7 @@ async function areaMembro() {
       <button class="bt">Enviar pedido</button><p class="msg" id="msgOracao"></p></form>
     <h3>Comunicados</h3>${(avisos.data || []).map(c => `<div class="niver"><div style="white-space:pre-line"><b>${esc(c.titulo)}</b>\n${esc(c.mensagem)}</div></div>`).join("") || "<p>Nenhum comunicado.</p>"}
     <details><summary>📅 Ver todos os eventos do mês</summary>${doMes.map(cartao).join("") || "<p>Nenhum evento agendado.</p>"}</details>`);
+  prepararNotificacoes();
   $("fo").onsubmit = async e => {
     e.preventDefault();
     const botao = e.target.querySelector(".bt");
@@ -2915,7 +2962,7 @@ $("login").onsubmit = async e => {
   if (!error) entrou();
 };
 $("btSenha").onclick = () => telaMinhaSenha();
-$("btSair").onclick = async () => { await db.auth.signOut(); location.reload(); };
+$("btSair").onclick = async () => { try { await (await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.unsubscribe(); } catch {} await db.auth.signOut(); location.reload(); };
 entrou();
 </script>
 </body>
