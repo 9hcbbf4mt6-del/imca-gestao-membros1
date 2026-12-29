@@ -46,7 +46,7 @@ label{display:block;font-size:14px;font-weight:600;color:#10294b}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:11px 12px;border-bottom:1px solid #eef1f6;text-align:left}th{background:#f7f9fc;color:#5b6b85}
 tr:last-child td{border-bottom:0}
-.msg{color:#b93a3a;min-height:20px}
+.msg{color:#b93a3a;min-height:20px}p.msg:empty{display:none}
 #login{max-width:390px;margin:48px auto;padding:28px;border:1px solid #e3e8f0;border-radius:18px}
 #login h2{text-align:center}#login .logo{margin:auto;width:68px;height:68px;font-size:18px}#login .bt{width:100%}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:8px;background:#fff;border-top:1px solid #e3e8f0;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
@@ -223,7 +223,7 @@ const GRUPOS = [
 
 async function inicio() {
   if (!perfil) return;
-  const principais = ["membros","corpo","aniversarios","criancas","convertidos","apresentacoes","batismos","fichas"];
+  const principais = ["membros","batismos","criancas","apresentacoes","convertidos","corpo","aniversarios","fichas"];
   tela(`<div class="principais">${principais.map(k => `<button onclick="abrir('${k}')"><span>${(M[k]||EXTRAS[k])[0]}</span>${(M[k]||EXTRAS[k])[1]}<em id="n_${k}"></em></button>`).join("")}</div><input id="busca" placeholder="🔍 Buscar membro pelo nome" oninput="buscarMembro(this.value)" autocomplete="off"><div id="achados"></div><div class="pendencias"><div id="painelVisitas"></div><div id="painelAgenda"></div><div id="painelNiver"></div></div>${GRUPOS.map(([titulo, cor, itens]) => {
     const chaves = itens.filter(pode);
     return chaves.length ? `<h3>${titulo}</h3><div class="grade">${chaves.map(k => {
@@ -233,13 +233,16 @@ async function inicio() {
   }).join("")}`);
   todos("members").then(t => {
     const mes = new Date().getMonth() + 1;
+    const ativo = m => String(m.status || "").toLowerCase() === "ativo";
+    if ($("n_membros")) $("n_membros").textContent = t.filter(ativo).length;
+    if ($("n_corpo")) $("n_corpo").textContent = t.filter(m => ativo(m) && CARGOS_CORPO.some(c => chaveNome(m.cargo).startsWith(c[1]))).length;
     if ($("n_aniversarios")) $("n_aniversarios").textContent = t.filter(m => +(m.birth_date || "").slice(5,7) === mes).length;
   }).catch(() => {});
   painelNiver();
   painelAgenda();
   painelVisitas();
   buscaCache = null;
-  for (const k of principais.filter(k => M[k])) {
+  for (const k of principais.filter(k => M[k] && k !== "membros")) {
     const {count} = await db.from(M[k][2]).select("*", {count:"exact", head:true});
     if ($("n_" + k)) $("n_" + k).textContent = count ?? "";
   }
@@ -318,12 +321,23 @@ function verCadastro(id) {
   const m = lista.find(x => x.id === id), d = document.createElement("dialog");
   d.id = "cadastro";
   d.style.cssText = "width:min(560px,92vw);max-height:88vh;border:0;border-radius:14px;padding:18px";
-  d.innerHTML = `<button class="bt sec" onclick="this.closest('dialog').close()">✖ Fechar</button><h2>${esc(m.full_name)}</h2>
+  d.innerHTML = `<button class="bt sec" onclick="this.closest('dialog').close()">✖ Fechar</button><h2>${esc(m.full_name)}</h2><div class="fotoCadastro"></div>
     <table style="width:100%">${M.membros[4].map(c => `<tr><td><small>${esc(c[1])}</small></td><td style="overflow-wrap:anywhere">${esc(mostra(m[c[0]], c[2])) || "—"}</td></tr>`).join("")}</table>
     <button class="bt sec" onclick="this.closest('dialog').close(); telaAnexos('${id}').catch(falha)">📎 Ver anexos</button>${podeEditar("membros") ? `<button class="bt" onclick="this.closest('dialog').close(); editar('membros','${id}')">Editar</button>` : ""}`;
   d.onclose = () => d.remove();
   document.body.append(d);
   d.showModal();
+  mostrarFotoNoCadastro(m, d.querySelector(".fotoCadastro")).catch(() => {});
+}
+async function mostrarFotoNoCadastro(m, area) {
+  if (!String(m.photo_url || "").startsWith(m.id)) return;
+  const {data, error} = await db.storage.from("fotos").download(m.photo_url);
+  if (error) return;
+  const img = document.createElement("img");
+  img.src = URL.createObjectURL(data);
+  img.alt = "Foto do membro";
+  img.style.cssText = "display:block;width:120px;height:150px;object-fit:cover;border-radius:10px;margin:0 0 10px";
+  area.append(img);
 }
 let ordemMembros = "nome", pagina = 0, filtrados = [], soInativos = false, comFicha = null; // comFicha != null: mostrando só quem não tem
 /* A ficha é o arquivo "Ficha-de-cadastro" nos anexos; consulta a pasta de cada membro, 15 por vez */
@@ -491,7 +505,7 @@ function filtrar(k, busca) {
         <label style="display:inline-block;margin-right:10px"><input type="checkbox" class="caixa" onchange="marcarBatismo('${dia}', this.checked)"> Selecionar este batismo</label>
         <button class="bt sec" onclick="certificadosDoBatismo('${dia}', this)">📜 Certificados deste batismo (PDF)</button></td></tr>`;
     }
-    return titulo + `<tr>${campos.slice(0, k === "membros" || k === "criancas" || k === "movimentacao" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${k === "batismos" ? `data-batismo="${r.data_batismo || ""}"` : ""} ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}${k === "membros" && c[0] === "full_name" && ordemMembros === "entrada" ? `<br><small>${r.data_membro ? "Entrada: " + mostra(r.data_membro, "date") : "Sem data de entrada"}</small>` : ""}${k === "membros" && c[0] === "full_name" && inativo(r) ? `<br><small style="color:#b91c1c"><b>Inativo</b></small>` : ""}${k === "membros" && c[0] === "full_name" ? ` <button class="bt sec" onclick="verCadastro('${r.id}')">👁️ Ver cadastro</button>` : ""}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${botaoApagar(k, r)}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>${botaoNotificar(k === "agenda" ? "evento" : "comunicado", r.id)}` : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+    return titulo + `<tr>${campos.slice(0, k === "membros" || k === "criancas" || k === "movimentacao" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${k === "batismos" ? `data-batismo="${r.data_batismo || ""}"` : ""} ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}${k === "membros" && c[0] === "full_name" && ordemMembros === "entrada" ? `<br><small>${r.data_membro ? "Entrada: " + mostra(r.data_membro, "date") : "Sem data de entrada"}</small>` : ""}${k === "membros" && c[0] === "full_name" && inativo(r) ? `<br><small style="color:#b91c1c"><b>Inativo</b></small>` : ""}${k === "membros" && c[0] === "full_name" ? ` <button class="bt sec" onclick="verCadastro('${r.id}')">👁️ Ver cadastro</button>` : ""}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${botaoApagar(k, r)}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>${botaoNotificar(k === "agenda" ? "evento" : "comunicado", r.id)}` : ""}${k === "devocionais" ? botaoNotificar("devocional", r.id) : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="5">Nenhum registro encontrado.</td></tr>`;
   if (k === "membros" && visiveis.length) marcarFichas(visiveis);
   if (k === "movimentacao") linhasSemRegistro(busca);
@@ -2166,10 +2180,10 @@ function filtrarCorpo() {
   const cargo = $("ceCargo").value, q = chaveNome($("ceBusca").value);
   $("ceLista").innerHTML = CARGOS_CORPO.filter(([t]) => !cargo || t === cargo).map(([t]) => {
     const gente = corpo.filter(m => m.grupo === t && chaveNome(m.full_name).includes(q));
-    return gente.length ? `<h3>${t} (${gente.length})</h3><div class="area"><table><tbody>${gente.map(m => `<tr><td>${esc(m.full_name)}${chaveNome(m.cargo) !== chaveNome(t) ? `<br><small>${esc(m.cargo)}</small>` : ""}${m.origem ? `<br><small>${esc(m.origem)}</small>` : ""}</td><td>${esc(m.phone)}</td><td class="semimp"><button class="bt sec" onclick="editar('membros','${m.id}')">${podeEditar("membros") ? "Abrir ficha" : "Ver"}</button>${podeEditar("membros") ? `<button class="bt sec" style="color:#b91c1c" onclick="mudarCargo('${m.id}', false, this)">Inativar cargo</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "";
+    return gente.length ? `<h3>${t} (${gente.length})</h3><div class="area"><table><tbody>${gente.map((m, i) => `<tr><td>${i + 1}. ${esc(m.full_name)}${chaveNome(m.cargo) !== chaveNome(t) ? `<br><small>${esc(m.cargo)}</small>` : ""}${m.origem ? `<br><small>${esc(m.origem)}</small>` : ""}</td><td>${esc(m.phone)}</td><td class="semimp"><button class="bt sec" onclick="editar('membros','${m.id}')">${podeEditar("membros") ? "Abrir ficha" : "Ver"}</button>${podeEditar("membros") ? `<button class="bt sec" style="color:#b91c1c" onclick="mudarCargo('${m.id}', false, this)">Inativar cargo</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "";
   }).join("");
   const chefes = !cargo || cargo === "lider" ? lideres.filter(m => chaveNome(m.full_name).includes(q)) : [];
-  if (chefes.length) $("ceLista").innerHTML += `<h3>Liderança de departamentos (${chefes.length})</h3><div class="area"><table><tbody>${chefes.map(m => `<tr><td>${esc(m.full_name)}<br><small>${esc(m.lideranca)}</small></td><td>${esc(m.phone)}</td><td class="semimp"><button class="bt sec" onclick="editar('membros','${m.id}')">${podeEditar("membros") ? "Abrir ficha" : "Ver"}</button></td></tr>`).join("")}</tbody></table></div>`;
+  if (chefes.length) $("ceLista").innerHTML += `<h3>Liderança de departamentos (${chefes.length})</h3><div class="area"><table><tbody>${chefes.map((m, i) => `<tr><td>${i + 1}. ${esc(m.full_name)}<br><small>${esc(m.lideranca)}</small></td><td>${esc(m.phone)}</td><td class="semimp"><button class="bt sec" onclick="editar('membros','${m.id}')">${podeEditar("membros") ? "Abrir ficha" : "Ver"}</button></td></tr>`).join("")}</tbody></table></div>`;
   const inativos = !cargo ? lista.filter(m => m.cargo_inativo && !CARGOS_CORPO.some(c => chaveNome(m.cargo).startsWith(c[1])) && chaveNome(m.full_name).includes(q)) : [];
   if (inativos.length) $("ceLista").innerHTML += `<div class="semimp"><h3>Cargos inativos (${inativos.length})</h3><div class="area"><table><tbody>${inativos.map(m => `<tr><td>${esc(m.full_name)}<br><small>Era ${esc(m.cargo_inativo)}</small></td><td>${podeEditar("membros") ? `<button class="bt" onclick="mudarCargo('${m.id}', true, this)">Reativar</button>` : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
   if (!$("ceLista").innerHTML) $("ceLista").innerHTML = "<p>Ninguém encontrado.</p>";
@@ -2953,7 +2967,7 @@ async function areaMembro() {
     <h3>Meu certificado de membro</h3>${documento("membro.pdf", "certificado", "certificado de membro", "Certificado de membro")}
     ${tem("batismo.pdf") ? `<h3>Meu certificado de batismo</h3>${documento("batismo.pdf", "certBatismo", "certificado de batismo", "Certificado de batismo")}` : ""}
     <h3>Programação da semana</h3>${semana.map(cartao).join("") || "<p>Nenhuma programação nos próximos 7 dias.</p>"}
-    <h3>Devocionais</h3>${(devos.data || []).map(d => `<div class="niver"><div style="white-space:pre-line"><b>${esc(d.titulo)}</b>${d.data_publicacao ? " · " + esc(mostra(d.data_publicacao,"date")) : ""}${d.versiculo ? "\n<i>" + esc(d.versiculo) + "</i>" : ""}\n${esc(d.conteudo)}</div></div>`).join("") || "<p>Nenhum devocional publicado.</p>"}
+    <h3>Devocional do dia</h3>${(devos.data || []).map((d, n) => `${n === 1 ? "<details><summary>Ver devocionais anteriores</summary>" : ""}<div class="niver"><div style="white-space:pre-line"><b>${esc(d.titulo)}</b>${d.data_publicacao ? " · " + esc(mostra(d.data_publicacao,"date")) : ""}${d.versiculo ? "\n<i>" + esc(d.versiculo) + "</i>" : ""}\n${esc(d.conteudo)}</div></div>${n && n === devos.data.length - 1 ? "</details>" : ""}`).join("") || "<p>Nenhum devocional publicado.</p>"}
     <h3>Pedido de oração</h3><form id="fo">
       <label>Escreva o seu pedido<textarea name="pedido" rows="4" maxlength="1000" required></textarea></label>
       <button class="bt">Enviar pedido</button><p class="msg" id="msgOracao"></p></form>
