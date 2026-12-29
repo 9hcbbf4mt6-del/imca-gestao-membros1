@@ -275,7 +275,7 @@ async function abrir(k) {
     if (k === "cultos") lista.reverse();
     selecionados.clear();
     tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Grupos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) && k !== "movimentacao" ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📎 Anexar documentos organizados (ZIP)<input type="file" accept=".zip" hidden onchange="importarDocumentos(this)"></label><p class="msg" id="msgDocs"></p>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label> <label class="bt sec" style="display:inline-block">🖼️ Importar fotos (ZIP ou imagens)<input type="file" accept=".zip,image/jpeg,image/png" multiple hidden onchange="importarFotos(this)"></label><p class="msg" id="msgFotos"></p><p class="msg" id="avisoPdf"></p>` : ""}
-      ${k === "membros" ? `<button class="bt sec" onclick="baixarContatosMembros()">⬇️ Baixar lista com nomes, aniversários e telefones</button>` : ""}
+      ${k === "membros" ? `<button class="bt" onclick="telaIncompletos().catch(falha)">🔎 Cadastros incompletos</button> <button class="bt sec" onclick="baixarContatosMembros()">⬇️ Baixar lista com nomes, aniversários e telefones</button>` : ""}
       <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="${k === "membros" ? "pagina=0;" : ""}filtrar('${k}',this.value)">
       ${k === "membros" ? `<label>Ordenar por<select id="ordemMembros" onchange="ordemMembros=this.value;pagina=0;filtrar('membros',$('app').querySelector('input[placeholder=Pesquisar]').value)">
         <option value="nome" ${ordemMembros === "nome" ? "selected" : ""}>Ordem alfabética (A–Z)</option>
@@ -1677,6 +1677,76 @@ function baixarContatosMembros() {
   const pessoas = lista.filter(ORIGENS.membros.quem).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), "pt-BR"));
   if (!pessoas.length) return alert("Nenhum membro ativo para baixar.");
   pdfContatos("Lista de membros", [["Membros ativos", pessoas]], ORIGENS.membros, "Lista de membros");
+}
+/* ===== Cadastros incompletos: quem está sem telefone, aniversário, CPF, ficha ou foto (só membros ativos) ===== */
+const FALTAS = {
+  telefone: ["📱", "Sem telefone", m => !fone(m.phone)],
+  aniversario: ["🎂", "Sem data de aniversário", m => !m.birth_date],
+  cpf: ["🪪", "Sem CPF", m => !String(m.cpf || "").trim()],
+  ficha: ["📄", "Sem ficha", m => incFichas && !incFichas.has(m.id)],
+  foto: ["📷", "Sem foto", m => !String(m.photo_url || "").startsWith(m.id)]
+};
+let incFichas = null, incTipo = ""; // incFichas: quem tem ficha anexada; null enquanto não terminou de conferir
+const incPessoas = () => lista.filter(m => !inativo(m)).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), "pt-BR"));
+const oQueFalta = m => Object.entries(FALTAS).filter(([, f]) => f[2](m)).map(([k, f]) => k === "telefone" && String(m.phone || "").trim() ? "Telefone incompleto" : f[1]);
+async function telaIncompletos() {
+  tela("<p>Carregando...</p>");
+  incFichas = null; incTipo = "";
+  const conferidos = lista = await todos("members","full_name");
+  tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>🔎 Cadastros incompletos</h2>
+    <p>Somente membros ativos. Toque em um botão para ver os nomes. Toque no nome para abrir o cadastro.</p>
+    <div id="incBotoes"></div><p class="msg" id="incAviso"></p>
+    <button class="bt sec" onclick="baixarIncompletos()">⬇️ Baixar esta lista em PDF</button>
+    <input id="incBusca" placeholder="Pesquisar nome" oninput="mostrarIncompletos()"><h3 id="incTitulo"></h3>
+    <div class="area"><table><tbody id="incLinhas"></tbody></table></div>`);
+  mostrarIncompletos();
+  const pessoas = incPessoas(), achou = new Set();
+  try {
+    for (let i = 0; i < pessoas.length; i += 15) {
+      if (!$("incAviso") || lista !== conferidos) return; // saiu da tela
+      $("incAviso").textContent = `Conferindo as fichas... ${i} de ${pessoas.length}`;
+      await Promise.all(pessoas.slice(i, i + 15).map(async m => {
+        const {data, error} = await db.storage.from("documentos").list(`anexos/${m.id}`);
+        if (error) throw error;
+        if (data.some(a => a.name.includes("Ficha-de-cadastro"))) achou.add(m.id);
+      }));
+    }
+    if (!$("incAviso") || lista !== conferidos) return;
+    incFichas = achou;
+    $("incAviso").textContent = "";
+    mostrarIncompletos();
+  } catch (e) { if ($("incAviso")) $("incAviso").textContent = "Não foi possível conferir as fichas: " + e.message; }
+}
+const incSelecao = () => incPessoas().filter(m => incTipo ? FALTAS[incTipo][2](m) : oQueFalta(m).length);
+function mostrarIncompletos() {
+  const pessoas = incPessoas(), q = chaveNome($("incBusca").value), escolhidos = incSelecao();
+  const botao = (k, texto, n) => `<button class="bt ${incTipo === k ? "" : "sec"}" onclick="incTipo='${k}';mostrarIncompletos()">${texto}: ${n}</button>`;
+  $("incBotoes").innerHTML = botao("", "Falta algum dado", pessoas.filter(m => oQueFalta(m).length).length) +
+    Object.entries(FALTAS).map(([k, [icone, nome, falta]]) => botao(k, `${icone} ${nome}`, k === "ficha" && !incFichas ? "..." : pessoas.filter(falta).length)).join("");
+  $("incTitulo").textContent = `${incTipo ? FALTAS[incTipo][1] : "Falta algum dado"}: ${incTipo === "ficha" && !incFichas ? "conferindo..." : escolhidos.length}`;
+  $("incLinhas").innerHTML = escolhidos.filter(m => chaveNome(m.full_name).includes(q)).map(m =>
+    `<tr><td><button class="bt sec" onclick="verCadastro('${m.id}')">${esc(m.full_name)}</button><br><small>${esc(oQueFalta(m).join(" • "))}</small></td></tr>`).join("") || `<tr><td>${incTipo === "ficha" && !incFichas ? "Conferindo as fichas..." : "Ninguém nesta lista."}</td></tr>`;
+}
+function baixarIncompletos() {
+  if (!incFichas && (!incTipo || incTipo === "ficha")) return alert("Espere terminar de conferir as fichas.");
+  const pessoas = incSelecao(), titulo = incTipo ? FALTAS[incTipo][1] : "Falta algum dado";
+  if (!pessoas.length) return alert("Ninguém nesta lista.");
+  const pdf = new jspdf.jsPDF({unit:"mm", format:"a4"});
+  let y = 18;
+  const escreve = (texto, x, tamanho, negrito) => { pdf.setFont("helvetica", negrito ? "bold" : "normal"); pdf.setFontSize(tamanho); pdf.text(texto, x, y); };
+  escreve("Igreja Missionária Casa de Adoração", 14, 14, true); y += 7;
+  escreve(`Cadastros incompletos - ${mostra(hoje(),"date")}`, 14, 11); y += 10;
+  escreve(`${titulo}: ${pessoas.length}`, 14, 12, true); y += 8;
+  for (const m of pessoas) {
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(11);
+    const nome = pdf.splitTextToSize(String(m.full_name || ""), 178);
+    pdf.setFontSize(10);
+    const faltas = pdf.splitTextToSize((incFichas ? "" : "(ficha não conferida) ") + oQueFalta(m).join(", "), 176);
+    if (y + (nome.length + faltas.length) * 5 > 285) { pdf.addPage(); y = 18; }
+    escreve(nome, 14, 11, true); y += nome.length * 5;
+    escreve(faltas, 16, 10); y += faltas.length * 5 + 2;
+  }
+  baixar(pdf.output("blob"), `${titulo.replace(/ /g,"_")}_${hoje()}.pdf`);
 }
 /* Batizado na nossa igreja: um só cadastro coloca também na aba Batismos */
 function marcaBatismo(reg) {
