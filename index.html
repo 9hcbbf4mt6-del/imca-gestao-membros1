@@ -275,6 +275,7 @@ async function abrir(k) {
     if (k === "cultos") lista.reverse();
     selecionados.clear();
     tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Grupos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) && k !== "movimentacao" ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📎 Anexar documentos organizados (ZIP)<input type="file" accept=".zip" hidden onchange="importarDocumentos(this)"></label><p class="msg" id="msgDocs"></p>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label> <label class="bt sec" style="display:inline-block">🖼️ Importar fotos (ZIP ou imagens)<input type="file" accept=".zip,image/jpeg,image/png" multiple hidden onchange="importarFotos(this)"></label><p class="msg" id="msgFotos"></p><p class="msg" id="avisoPdf"></p>` : ""}
+      ${k === "membros" ? `<button class="bt sec" onclick="baixarContatosMembros()">⬇️ Baixar lista com nomes, aniversários e telefones</button>` : ""}
       <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="${k === "membros" ? "pagina=0;" : ""}filtrar('${k}',this.value)">
       ${k === "membros" ? `<label>Ordenar por<select id="ordemMembros" onchange="ordemMembros=this.value;pagina=0;filtrar('membros',$('app').querySelector('input[placeholder=Pesquisar]').value)">
         <option value="nome" ${ordemMembros === "nome" ? "selected" : ""}>Ordem alfabética (A–Z)</option>
@@ -1630,35 +1631,52 @@ async function telaDepartamentos(origem = "membros") {
     <h2>${o.titulo} por grupo</h2><p>Separação automática pela idade e pelo sexo do cadastro.</p>
     ${grupos.map(([titulo, itens], n) => `<h3>${titulo}: ${itens.length}</h3>${itens.length ? `<div class="area"><table><tbody>${itens.map(m => `<tr><td><button class="bt sec" onclick="editar('${o.voltar === "ministerios" ? "membros" : o.voltar}','${m.id}')">${esc(m[o.nome])}</button></td><td>${m[o.nasc] ? idadeDe(m[o.nasc]) + " anos" : "sem data"}</td><td>${esc(m[o.tel] || "")}</td></tr>`).join("")}</tbody></table></div>
       <button class="bt sec" onclick="baixarRelatorioDep(${n})">⬇️ Baixar este grupo</button>` : "<p>Ninguém neste grupo ainda.</p>"}`).join("")}
-    <h3>Relatório completo</h3><button class="bt" onclick="baixarRelatorioDep()">⬇️ Baixar relatório com nomes e telefones</button>`);
+    <h3>Relatório completo</h3><button class="bt" onclick="baixarRelatorioDep()">⬇️ Baixar relatório com nomes, aniversários e telefones</button>`);
 }
-/* PDF com nome e telefone, de um grupo ou de todos */
-function baixarRelatorioDep(n) {
-  const {o, grupos} = relatorioDep, escolhidos = n === undefined ? grupos : [grupos[n]];
-  const limpo = t => t.replace(/[^\p{L}\p{N} ().,-]/gu, "").replace(/\(toque.*\)/, "").trim();
+/* PDF com nome, data de aniversário e telefone. secoes = [[título, pessoas], ...]; o = de qual cadastro vêm (ORIGENS) */
+function pdfContatos(subtitulo, secoes, o, arquivo) {
+  const limpo = t => String(t).replace(/[^\p{L}\p{N} ().,-]/gu, "").replace(/\(toque.*\)/, "").trim();
   const pdf = new jspdf.jsPDF({unit:"mm", format:"a4"});
   let y = 18;
-  const linha = (texto, tamanho, negrito, x = 14, avanca = 7) => {
-    if (y > 282) { pdf.addPage(); y = 18; }
+  const escreve = (texto, x, tamanho, negrito) => {
     pdf.setFont("helvetica", negrito ? "bold" : "normal"); pdf.setFontSize(tamanho);
-    pdf.text(String(texto), x, y);
-    y += avanca;
+    pdf.text(texto, x, y);
   };
-  linha("Igreja Missionária Casa de Adoração", 14, true);
-  linha(`${o.titulo} por grupo - ${mostra(hoje(),"date")}`, 11, false, 14, 10);
-  for (const [titulo, itens] of escolhidos) {
-    if (y > 265) { pdf.addPage(); y = 18; }
-    linha(`${limpo(titulo)}: ${itens.length}`, 12, true);
+  const colunas = () => { escreve("Nome", 16, 10, true); escreve("Aniversário", 122, 10, true); escreve("Telefone", 152, 10, true); y += 6; };
+  escreve("Igreja Missionária Casa de Adoração", 14, 14, true); y += 7;
+  escreve(`${limpo(subtitulo)} - ${mostra(hoje(),"date")}`, 14, 11); y += 10;
+  for (const [titulo, itens] of secoes) {
+    if (y > 260) { pdf.addPage(); y = 18; }
+    escreve(`${limpo(titulo)}: ${itens.length}`, 14, 12, true); y += 7;
+    if (itens.length) colunas();
     for (const m of itens) {
-      const partes = pdf.splitTextToSize(String(m[o.nome] || ""), 125);
-      if (y + partes.length * 5 > 282) { pdf.addPage(); y = 18; }
       pdf.setFont("helvetica", "normal"); pdf.setFontSize(11);
-      pdf.text(partes, 16, y); pdf.text(String(m[o.tel] || "sem telefone"), 148, y);
+      const partes = pdf.splitTextToSize(String(m[o.nome] || ""), 102);
+      if (y + partes.length * 5 > 282) { pdf.addPage(); y = 18; colunas(); }
+      escreve(partes, 16, 11);
+      escreve(m[o.nasc] ? mostra(String(m[o.nasc]).slice(0,10),"date") : "sem data", 122, 11);
+      escreve(String(m[o.tel] || "sem telefone"), 152, 11);
       y += Math.max(6, partes.length * 5 + 1);
     }
     y += 5;
   }
-  baixar(pdf.output("blob"), `${o.titulo.replace(/ /g,"_")}_${n === undefined ? "grupos" : limpo(grupos[n][0]).split(" (")[0].replace(/ /g,"_")}_${hoje()}.pdf`);
+  baixar(pdf.output("blob"), `${limpo(arquivo).replace(/ +/g,"_")}_${hoje()}.pdf`);
+}
+/* Grupos por idade: um grupo ou todos */
+function baixarRelatorioDep(n) {
+  const {o, grupos} = relatorioDep;
+  pdfContatos(`${o.titulo} por grupo`, n === undefined ? grupos : [grupos[n]], o, `${o.titulo} ${n === undefined ? "grupos" : grupos[n][0].split(" (")[0]}`);
+}
+/* Integrantes do departamento aberto na tela */
+let contatosMin = null;
+function baixarContatosMin() {
+  pdfContatos("Integrantes do departamento", [[contatosMin.nome, contatosMin.pessoas]], ORIGENS.membros, `Departamento ${contatosMin.nome}`);
+}
+/* Todos os membros ativos, em ordem alfabética */
+function baixarContatosMembros() {
+  const pessoas = lista.filter(ORIGENS.membros.quem).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), "pt-BR"));
+  if (!pessoas.length) return alert("Nenhum membro ativo para baixar.");
+  pdfContatos("Lista de membros", [["Membros ativos", pessoas]], ORIGENS.membros, "Lista de membros");
 }
 /* Batizado na nossa igreja: um só cadastro coloca também na aba Batismos */
 function marcaBatismo(reg) {
@@ -1981,8 +1999,10 @@ async function telaMinisterio(id) {
   const m = ministerios.find(x => x.id === id), edita = podeEditar("ministerios");
   const nomeM = new Map(membros.map(x => [x.id, x]));
   const meus = vinculos.filter(v => v.ministry_id === id && !inativo(nomeM.get(v.member_id))).sort((a, b) => String(nomeM.get(a.member_id)?.full_name).localeCompare(String(nomeM.get(b.member_id)?.full_name), "pt-BR"));
+  contatosMin = {nome:m.nome, pessoas:meus.map(v => nomeM.get(v.member_id)).filter(Boolean)};
   tela(`${voltaM}<h2>${esc(m.nome)}</h2><p>Responsável: ${esc(m.responsavel) || "não informado"} • ${meus.length} integrante(s)</p>
     <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+    ${contatosMin.pessoas.length ? `<button class="bt sec" onclick="baixarContatosMin()">⬇️ Baixar nomes, aniversários e telefones</button>` : ""}
     ${edita ? `<label>Membro${campoMembro("mMembro", membros.filter(x => String(x.status).toLowerCase() === "ativo" && !meus.some(v => v.member_id === x.id)).map(x => [x.id, x.full_name]))}</label><label>Função<input id="mFuncao" placeholder="Ex.: líder, músico, professor"></label><label>Desde<input type="date" id="mDesde" value="${hoje()}"></label><button class="bt" onclick="porNoMinisterio('${id}')">Vincular</button>` : ""}
     <div class="area"><table><thead><tr><th>Nome</th><th>Função</th><th>Desde</th><th></th></tr></thead><tbody>${meus.map(v => `<tr><td>${esc(nomeM.get(v.member_id)?.full_name)}</td><td>${esc(v.function_name)}</td><td>${mostra(v.joined_at,"date")}</td><td>${edita ? `<button class="bt sec" onclick="mudarFuncao('${v.id}','${id}')">Função</button><button class="bt sec" onclick="tirarDoMinisterio('${v.id}','${id}')">Remover</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="4">Nenhum integrante.</td></tr>`}</tbody></table></div>`);
 }
