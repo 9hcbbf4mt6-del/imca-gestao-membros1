@@ -569,10 +569,17 @@ async function mostrarFotoAtual(m) {
   img.style.cssText = "display:block;width:120px;height:150px;object-fit:cover;border-radius:10px;margin:6px 0";
   campo.before(img);
 }
+/* Data original dos certificados: depois de salva, não muda mais ao editar o cadastro */
+const DATA_ORIGINAL = {membros:"data_membro", batismos:"data_batismo", apresentacoes:"data_apresentacao", reconhecimento:"data_certificado"};
+function travarData(campo) {
+  if (!campo || !campo.value || campo.disabled) return;
+  campo.disabled = true;
+  campo.closest("label").insertAdjacentHTML("beforeend", "<small>🔒 Data original do certificado: não muda ao editar.</small>");
+}
 function editar(k, id, previa, ficha) {
   const [, nome, tabela, , campos] = M[k];
   const reg = lista.find(r => r.id === id);
-  const valores = reg || {...(k === "membros" ? {data_membro:hoje(), cargo:"Membro", status:"ativo"} : {}), ...previa};
+  const valores = reg || {...(k === "membros" ? {cargo:"Membro", status:"ativo"} : {}), ...previa};
   tela(`<h2>${nome}: ${reg ? "editar" : "novo"}</h2><form id="f">${campos.map(([col, rotulo, tipo, obr]) => {
     const v = paraCampo(valores[col], tipo), req = obr ? "required" : "";
     const ops = tipo === SN ? [["true","Sim"],["false","Não"]] : Array.isArray(tipo) ? tipo.map(o => [o,o]) : refs[tipo];
@@ -611,6 +618,7 @@ function editar(k, id, previa, ficha) {
     else mostrarArquivo($("fichaDoMembro"), ficha, ficha.name).catch(() => { $("fichaDoMembro").innerHTML = "<p>Não foi possível mostrar a ficha.</p>"; });
   }
   if (k === "membros" && podeEditar(k)) marcaBatismo(reg);
+  if (reg && reg[DATA_ORIGINAL[k]]) travarData($("f").elements[DATA_ORIGINAL[k]]);
   $("f").onsubmit = async e => {
     e.preventDefault();
     if (!podeEditar(k)) return;
@@ -618,9 +626,15 @@ function editar(k, id, previa, ficha) {
     if (naIMCA && (!e.target.elements.data_batismo.value || !e.target.elements.sexo.value)) return $("msg").textContent = "Para o batismo, preencha a Data do batismo e o Sexo.";
     const dados = {};
     for (const [col, , tipo] of campos) {
+      if (reg && e.target.elements[col].disabled) continue; // data original travada
       const v = e.target.elements[col].value.trim();
       if (v === "") { if (reg) dados[col] = null; continue; }
       dados[col] = tipo === SN ? v === "true" : tipo === "datetime-local" ? new Date(v).toISOString() : v;
+    }
+    if (naIMCA && !e.target.elements.data_membro.disabled) {
+      // batizado aqui: os dois certificados são entregues no mesmo dia
+      if (dados.data_membro && dados.data_membro !== dados.data_batismo) return $("msg").textContent = "Batizado na nossa igreja: a data em \"Membro desde\" precisa ser igual à Data do batismo.";
+      dados.data_membro = dados.data_batismo;
     }
     if (tabela === "members") dados.updated_at = new Date().toISOString();
     if (k === "reconhecimento") {
@@ -1271,6 +1285,8 @@ function paragrafoComVersiculo(c, x, partes, o, topo, base) {
 async function certificado(tipo, r) {
   const g = r.sexo === "Masculino" ? "masculino" : r.sexo === "Feminino" ? "feminino" : null;
   if (!g) throw new Error("Informe o sexo no cadastro para escolher o modelo.");
+  if (tipo === "membro" && !r.data_membro) throw new Error("Preencha \"Membro desde\" no cadastro: é a data que sai no certificado.");
+  if (tipo === "batismo" && !r.data_batismo) throw new Error("Preencha a data do batismo: é a data que sai no certificado.");
   const fem = g === "feminino";
   const nome = r.full_name || r.nome;
   const [c, x] = await tela2d(`${tipo}_${g}`);
@@ -1453,7 +1469,8 @@ async function baixarSelecionados(k, formato, botao) {
           if (tipo === "carteirinha") {
             zip.file(`carteirinha_${nome.replace(/[^\p{L}\p{N}]+/gu, "_")}_${String(n + 1).padStart(3, "0")}.png`, await gerarArquivo(await carteirinha(r), tipo));
           } else {
-            const c = await certificado(tipo, r);
+            const doBatismo = k === "membros" && tipo === "batismo" ? batismoAqui(r, batismos) : null;
+            const c = await certificado(tipo, doBatismo ? {...r, data_batismo:doBatismo.data_batismo || r.data_batismo} : r);
             const formatoPt = tipo === "apresentacao" ? [595.28, 425.2] : [841.89, 595.28];
             if (!pdf) pdf = new jspdf.jsPDF({orientation:"landscape", unit:"pt", format:formatoPt});
             else pdf.addPage(formatoPt, "landscape");
@@ -1678,10 +1695,11 @@ function baixarContatosMembros() {
   if (!pessoas.length) return alert("Nenhum membro ativo para baixar.");
   pdfContatos("Lista de membros", [["Membros ativos", pessoas]], ORIGENS.membros, "Lista de membros");
 }
-/* ===== Cadastros incompletos: quem está sem telefone, aniversário, CPF, ficha ou foto (só membros ativos) ===== */
+/* ===== Cadastros incompletos: quem está sem telefone, aniversário, data de entrada, CPF, ficha ou foto (só membros ativos) ===== */
 const FALTAS = {
   telefone: ["📱", "Sem telefone", m => !fone(m.phone)],
   aniversario: ["🎂", "Sem data de aniversário", m => !m.birth_date],
+  entrada: ["📅", "Sem data de entrada", m => !m.data_membro],
   cpf: ["🪪", "Sem CPF", m => !String(m.cpf || "").trim()],
   ficha: ["📄", "Sem ficha", m => incFichas && !incFichas.has(m.id)],
   foto: ["📷", "Sem foto", m => !String(m.photo_url || "").startsWith(m.id)]
@@ -1757,6 +1775,7 @@ function marcaBatismo(reg) {
   const caixa = $("f").elements.na_imca;
   todos("batismos","nome").then(lst => {
     if (!lst.some(b => chaveNome(b.nome) === chaveNome(reg.full_name))) return;
+    if (data.isConnected) travarData(data);
     caixa.checked = caixa.disabled = true;
     caixa.nextElementSibling.textContent = "✅ Já está na aba Batismos";
   }).catch(() => {});
