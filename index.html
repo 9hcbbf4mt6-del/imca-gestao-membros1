@@ -1743,7 +1743,48 @@ function mostrarIncompletos() {
     Object.entries(FALTAS).map(([k, [icone, nome, falta]]) => botao(k, `${icone} ${nome}`, k === "ficha" && !incFichas ? "..." : pessoas.filter(falta).length)).join("");
   $("incTitulo").textContent = `${incTipo ? FALTAS[incTipo][1] : "Falta algum dado"}: ${incTipo === "ficha" && !incFichas ? "conferindo..." : escolhidos.length}`;
   $("incLinhas").innerHTML = escolhidos.filter(m => chaveNome(m.full_name).includes(q)).map(m =>
-    `<tr><td><button class="bt sec" onclick="verCadastro('${m.id}')">${esc(m.full_name)}</button><br><small>${esc(oQueFalta(m).join(" • "))}</small></td></tr>`).join("") || `<tr><td>${incTipo === "ficha" && !incFichas ? "Conferindo as fichas..." : "Ninguém nesta lista."}</td></tr>`;
+    `<tr><td><button class="bt sec" onclick="verCadastro('${m.id}')">${esc(m.full_name)}</button><br><small>${esc(oQueFalta(m).join(" • "))}</small>${podePedir(m) ? `<br><button class="bt" onclick="pedirDados('${m.id}')">💬 Enviar pelo WhatsApp</button><small id="ped_${m.id}">${pedidoFeito(m.id)}</small>` : ""}</td></tr>`).join("") || `<tr><td>${incTipo === "ficha" && !incFichas ? "Conferindo as fichas..." : "Ninguém nesta lista."}</td></tr>`;
+}
+/* Pedido pelo WhatsApp do que falta no cadastro: a equipe confere, edita e envia (data de entrada não se pede, é informação da igreja) */
+const PEDIDOS = {
+  foto: "📷 Uma foto sua, de rosto e com fundo claro",
+  aniversario: "🎂 Sua data de nascimento (dia, mês e ano)",
+  cpf: "🪪 Seu CPF",
+  telefone: "📱 Seu telefone com DDD",
+  ficha: "📄 Sua ficha de membro preenchida"
+};
+const itensPedido = m => Object.keys(PEDIDOS).filter(k => FALTAS[k][2](m));
+const podePedir = m => podeEditar("membros") && !semNome(m) && itensPedido(m).length > 0;
+function pedidoFeito(id) {
+  let dia = null;
+  try { dia = localStorage.getItem("pedido:" + id); } catch {}
+  return dia ? ` ✅ WhatsApp aberto em ${mostra(dia,"date")}` : "";
+}
+function textoPedido(m) {
+  const n = m.full_name.trim().split(/\s+/)[0], nome = n[0].toUpperCase() + n.slice(1).toLowerCase();
+  const itens = itensPedido(m), carteirinha = itens.includes("foto") || itens.includes("aniversario");
+  return `Olá, ${nome}! Tudo bem?\n\nAqui é da Secretaria da Igreja Missionária Casa de Adoração. Estamos completando o seu cadastro${carteirinha ? " para preparar a sua carteirinha de membro" : ""} e ainda precisamos de:\n\n${itens.map(k => PEDIDOS[k]).join("\n")}\n\nPode me enviar por aqui mesmo, por favor?\n\n${ASSINATURA}`;
+}
+function pedirDados(id) {
+  const m = lista.find(x => x.id === id), numero = fone(m.phone), d = document.createElement("dialog");
+  d.id = "pedido";
+  d.style.cssText = "width:min(560px,92vw);max-height:88vh;border:0;border-radius:14px;padding:18px";
+  d.innerHTML = `<h2>${esc(m.full_name)}</h2>
+    <p>${numero ? `Vai para: <b>${esc(m.phone)}</b>` : "⚠️ Sem telefone no cadastro. O WhatsApp vai abrir para você escolher o contato."}</p>
+    <label>Mensagem (pode editar antes de enviar)<textarea rows="14" style="width:100%">${esc(textoPedido(m))}</textarea></label>
+    <a class="bt" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener">Abrir WhatsApp</a>
+    <button type="button" class="bt sec" onclick="this.closest('dialog').close()">Cancelar</button>`;
+  const texto = d.querySelector("textarea"), link = d.querySelector("a");
+  link.onclick = e => {
+    if (!texto.value.trim()) { e.preventDefault(); return alert("Escreva a mensagem."); }
+    link.href = `https://wa.me/${numero}?text=${encodeURIComponent(texto.value)}`;
+    try { localStorage.setItem("pedido:" + id, hoje()); } catch {}
+    if ($("ped_" + id)) $("ped_" + id).textContent = pedidoFeito(id);
+    setTimeout(() => d.close(), 300);
+  };
+  d.onclose = () => d.remove();
+  document.body.append(d);
+  d.showModal();
 }
 function baixarIncompletos() {
   if (!incFichas && (!incTipo || incTipo === "ficha")) return alert("Espere terminar de conferir as fichas.");
