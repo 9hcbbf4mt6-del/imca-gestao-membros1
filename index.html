@@ -952,7 +952,7 @@ async function avisar(k, id) {
       : [r.titulo, r.mensagem].filter(Boolean).join("\n");
     envio = await ativos();
     tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Enviar aviso</h2>
-      <label>Mensagem ({nome} vira o primeiro nome)<textarea id="textoWhats" rows="8">${esc(`Olá, {nome}!\n\n${detalhe}\n\n${ASSINATURA}`)}</textarea></label>
+      <label>Mensagem ({nome} vira o primeiro nome)<textarea id="textoWhats" rows="8">${esc(`A paz do Senhor, {nome}! Tudo bem?\n\n${detalhe}\n\n${ASSINATURA}`)}</textarea></label>
       <p>Envie somente a quem concordou em receber mensagens da igreja.</p>
       <label><input type="checkbox" id="todosSel" class="caixa" onchange="marcarTodos(this.checked)"> Selecionar todos</label>
       <button class="bt" id="btProximo" data-assunto="${id}" onclick="enviarProximo('${id}')" disabled>Selecione os membros</button>
@@ -970,6 +970,11 @@ Que nunca faltem saúde, paz, alegria e a presença de Deus!
 Com carinho,
 Família IMCA e Pastor Felipe. ❤️`;
 let niver = [], envios = null, mesCal = null, comPush = new Set();
+/* Saudação de todas as mensagens do WhatsApp: "A paz do Senhor, Maria! Tudo bem?" (sem nome quando não se sabe quem vai receber) */
+const saudacao = nome => {
+  const n = String(nome || "").trim().split(/\s+/)[0];
+  return `A paz do Senhor${n ? ", " + n[0].toUpperCase() + n.slice(1).toLowerCase() : ""}! Tudo bem?`;
+};
 const personalizar = (texto, nome) => texto.replaceAll("{nome}", String(nome || "").trim().split(/\s+/)[0]);
 const modeloNiver = () => { try { return localStorage.getItem("msgNiver") || MSG_NIVER; } catch { return MSG_NIVER; } };
 const guardarModelo = t => { try { t.trim() ? localStorage.setItem("msgNiver", t) : localStorage.removeItem("msgNiver"); } catch {} };
@@ -1673,9 +1678,9 @@ function envioZap(onde, {preparar, caminho, mime, nome, telefone, texto}) {
 /* ===== Aba Fichas de membro ===== */
 const FICHAS = {
   membro: {titulo:"Ficha de membro", arquivo:"ficha_de_membro.pdf", nome:"Ficha_de_membro_IMCA.pdf",
-    texto:"Olá! Segue a ficha de membro da IMCA. Preencha digitando, salve em PDF e nos envie de volta, junto com sua foto. O link vale 7 dias:"},
+    texto:saudacao() + "\n\nSegue a ficha de membro da IMCA. Preencha digitando, salve em PDF e nos envie de volta, junto com sua foto. O link vale 7 dias:"},
   batismo: {titulo:"Ficha de batismo", arquivo:"ficha_de_batismo.pdf", nome:"Ficha_de_batismo_IMCA.pdf",
-    texto:"Olá! Segue a ficha de batismo da IMCA. Preencha, salve em PDF e nos envie de volta. O link vale 7 dias:"}
+    texto:saudacao() + "\n\nSegue a ficha de batismo da IMCA. Preencha, salve em PDF e nos envie de volta. O link vale 7 dias:"}
 };
 async function telaFichas() {
   const {data, error} = await db.storage.from("documentos").list("envios/ficha");
@@ -1869,6 +1874,7 @@ async function telaIncompletos() {
   tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>🔎 Cadastros incompletos</h2>
     <p>Somente membros ativos. Toque em um botão para ver os nomes. Toque no nome para abrir o cadastro.</p>
     <div id="incBotoes"></div><p class="msg" id="incAviso"></p>
+    ${podeEditar("membros") ? `<button class="bt" onclick="pedirEmSequencia()">▶️ Enviar para todos desta lista, em sequência</button>` : ""}
     <button class="bt sec" onclick="baixarIncompletos()">⬇️ Baixar esta lista em PDF</button>
     <input id="incBusca" placeholder="Pesquisar nome" oninput="mostrarIncompletos()"><h3 id="incTitulo"></h3>
     <div class="area"><table><tbody id="incLinhas"></tbody></table></div>`);
@@ -1941,10 +1947,9 @@ function pedidoFeito(id) {
   return dia ? ` ✅ WhatsApp aberto em ${mostra(dia,"date")}` : "";
 }
 function textoPedido(m, semFicha) {
-  const n = m.full_name.trim().split(/\s+/)[0], nome = n[0].toUpperCase() + n.slice(1).toLowerCase();
   const itens = itensPedido(m).filter(k => semFicha ? k === "foto" || k === "entrada" : k !== "ficha");
   const carteirinha = FALTAS.foto[2](m) || FALTAS.aniversario[2](m);
-  const abre = `Olá, ${nome}! Tudo bem?\n\nAqui é da Secretaria da Igreja Missionária Casa de Adoração. Estamos completando o seu cadastro${semFicha ? " e a sua ficha de membro" : ""}${carteirinha ? " para preparar a sua carteirinha" : ""}`;
+  const abre = `${saudacao(m.full_name)}\n\nAqui é da Secretaria da Igreja Missionária Casa de Adoração. Estamos completando o seu cadastro${semFicha ? " e a sua ficha de membro" : ""}${carteirinha ? " para preparar a sua carteirinha" : ""}`;
   if (!semFicha) return `${abre} e ainda precisamos de:\n\n${itens.map(k => PEDIDOS[k]).join("\n")}\n\nPode me enviar por aqui mesmo, por favor?\n\n${ASSINATURA}`;
   const perguntas = PERGUNTAS.filter(p => p[1](m)).map((p, i) => `${i + 1}. ${p[0]}${p[0].endsWith("?") ? "" : ":"}`);
   return `${abre}. Pode me responder estas perguntas por aqui mesmo, por favor?\n\n${perguntas.join("\n")}\n\nSe alguma não for o seu caso, é só escrever "não".${itens.length ? `\n\nE me envie também:\n${itens.map(k => PEDIDOS[k]).join("\n")}` : ""}\n\n${ASSINATURA}`;
@@ -1955,7 +1960,29 @@ async function temFicha(id) {
   if (error) throw error;
   return data.some(a => a.name.includes("Ficha-de-cadastro"));
 }
-async function pedirDados(id) {
+/* Abre direto no aplicativo WhatsApp, sem passar pela página do navegador. No computador sem o programa, usa o WhatsApp Web na mesma aba. */
+const noCelular = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function programaWhats(valor) {
+  try { if (valor !== undefined) localStorage.setItem("programaWhats", valor ? "1" : ""); return localStorage.getItem("programaWhats") === "1"; } catch { return false; }
+}
+function enderecoWhats(numero, texto) {
+  const p = `${numero ? `phone=${numero}&` : ""}text=${encodeURIComponent(texto)}`;
+  return noCelular() || programaWhats() ? `whatsapp://send?${p}` : `https://web.whatsapp.com/send?${p}`;
+}
+/* Fila: mostra uma pessoa depois da outra, já com a mensagem pronta. Deixa de fora quem está sem telefone e quem já recebeu nos últimos 7 dias. */
+function pedirEmSequencia() {
+  if (!incFichas) return alert("Espere terminar de conferir as fichas.");
+  const q = chaveNome($("incBusca").value), todosDaLista = incSelecao().filter(m => podePedir(m) && chaveNome(m.full_name).includes(q));
+  const comFone = todosDaLista.filter(m => fone(m.phone)), limite = new Date(Date.now() - 7 * 864e5).toLocaleDateString("en-CA");
+  const recente = m => { try { return (localStorage.getItem("pedido:" + m.id) || "") >= limite; } catch { return false; } };
+  let ids = comFone.filter(m => !recente(m)).map(m => m.id);
+  const ja = comFone.length - ids.length, sem = todosDaLista.length - comFone.length;
+  if (!comFone.length) return alert("Ninguém desta lista tem telefone no cadastro.");
+  if (!ids.length) { if (!confirm(`Você já abriu a mensagem de todos desta lista (${ja}) nos últimos 7 dias. Quer enviar de novo?`)) return; ids = comFone.map(m => m.id); }
+  else if ((ja || sem) && !confirm(`Vão entrar ${ids.length} pessoa(s).${ja ? `\n${ja} ficam de fora porque a mensagem já foi aberta nos últimos 7 dias.` : ""}${sem ? `\n${sem} ficam de fora porque estão sem telefone.` : ""}\n\nComeçar?`)) return;
+  pedirDados(ids[0], {ids, i:0});
+}
+async function pedirDados(id, fila) {
   const m = lista.find(x => x.id === id);
   let semFicha;
   try { semFicha = !(await temFicha(id)); } catch (e) { return alert("Não foi possível conferir a ficha: " + e.message); }
@@ -1965,16 +1992,36 @@ async function pedirDados(id) {
   d.style.cssText = "width:min(560px,92vw);max-height:88vh;border:0;border-radius:14px;padding:18px";
   d.innerHTML = `<h2>${esc(m.full_name)}</h2>
     <p>${numero ? `Vai para: <b>${esc(m.phone)}</b>` : "⚠️ Sem telefone no cadastro. O WhatsApp vai abrir para você escolher o contato."}</p>
-    <label>Mensagem (pode editar antes de enviar)<textarea rows="14" style="width:100%">${esc(textoPedido(m, semFicha))}</textarea></label>
-    <a class="bt" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener">Abrir WhatsApp</a>
-    <button type="button" class="bt sec" onclick="this.closest('dialog').close()">Cancelar</button>`;
+    <label>Mensagem (pode editar antes de enviar)<textarea rows="${fila ? 11 : 14}" style="width:100%">${esc(textoPedido(m, semFicha))}</textarea></label>
+    <a class="bt" style="display:inline-block;text-decoration:none">${fila ? "💬 Abrir WhatsApp e ir para o próximo" : "Abrir WhatsApp"}</a>
+    ${fila ? `${fila.i ? `<button type="button" class="bt sec" data-ir="-1">← Anterior</button>` : ""} <button type="button" class="bt sec" data-ir="1">Pular</button>` : ""}
+    <button type="button" class="bt sec" onclick="this.closest('dialog').close()">${fila ? "Parar" : "Cancelar"}</button>
+    ${noCelular() ? "" : `<p><label><input type="checkbox" style="width:auto" ${programaWhats() ? "checked" : ""} onchange="programaWhats(this.checked)"> Tenho o programa WhatsApp neste computador (mais rápido que o WhatsApp Web)</label></p>`}
+    <p><small>Não abriu? <a data-outro target="_blank" rel="noopener" href="#">Abrir de outro jeito</a></small></p>`;
+  if (fila) d.querySelector("h2").insertAdjacentHTML("beforebegin", `<p><b>${fila.i + 1} de ${fila.ids.length}</b></p>`);
   const texto = d.querySelector("textarea"), link = d.querySelector("a");
-  link.onclick = e => {
+  const ir = passo => {
+    d.remove();
+    const i = fila.i + passo;
+    if (i < fila.ids.length) pedirDados(fila.ids[i], {ids:fila.ids, i});
+    else setTimeout(() => alert("✅ Você chegou ao fim da lista."), 300);
+  };
+  d.querySelectorAll("[data-ir]").forEach(b => b.onclick = () => ir(+b.dataset.ir));
+  d.querySelector("[data-outro]").onclick = e => {
     if (!texto.value.trim()) { e.preventDefault(); return alert("Escreva a mensagem."); }
-    link.href = `https://wa.me/${numero}?text=${encodeURIComponent(texto.value)}`;
+    e.currentTarget.href = `https://wa.me/${numero}?text=${encodeURIComponent(texto.value)}`;
+    aberto();
+  };
+  const aberto = () => {
     try { localStorage.setItem("pedido:" + id, hoje()); } catch {}
     if ($("ped_" + id)) $("ped_" + id).textContent = pedidoFeito(id);
-    setTimeout(() => d.close(), 300);
+    setTimeout(() => { if (d.isConnected) fila ? ir(1) : d.close(); }, 600);
+  };
+  link.onclick = e => {
+    if (!texto.value.trim()) { e.preventDefault(); return alert("Escreva a mensagem."); }
+    link.href = enderecoWhats(numero, texto.value);
+    if (link.href.startsWith("https")) link.target = "whatsappIMCA"; else link.removeAttribute("target");
+    aberto();
   };
   d.onclose = () => d.remove();
   document.body.append(d);
@@ -2703,7 +2750,7 @@ async function documentos(k, id) {
       bloco.append(c, b);
       const [mime, ext] = tipo === "carteirinha" ? ["image/png", "png"] : ["application/pdf", "pdf"];
       envioZap(bloco, {preparar:() => gerarArquivo(c, tipo), caminho:`envios/${r.id}/${tipo}.${ext}`, mime, nome:`${arquivo}.${ext}`,
-        telefone:r.phone || r.telefone || "", texto:`Olá! Segue ${tipo === "carteirinha" ? "a carteirinha" : "o " + titulo.toLowerCase()} de ${nome}. Baixe aqui (o link vale 7 dias):`});
+        telefone:r.phone || r.telefone || "", texto:`${saudacao(tipo === "apresentacao" ? "" : nome)}\n\nSegue ${tipo === "carteirinha" ? "a carteirinha" : "o " + titulo.toLowerCase()} de ${nome}. Baixe aqui (o link vale 7 dias):`});
       if (k === "membros" || (k === "batismos" && donoId)) {
         const {error: erroPub} = await db.storage.from("documentos").upload(`${donoId}/${tipo}.${tipo === "carteirinha" ? "png" : "pdf"}`,
           await gerarArquivo(c, tipo), {upsert:true, contentType:tipo === "carteirinha" ? "image/png" : "application/pdf"});
@@ -3244,7 +3291,7 @@ function telaAcesso(id) {
     if (error) { e.target.disabled = false; $("msg").textContent = await erroDaFuncao(error); return; }
     m.user_id = m.user_id || true;
     $("msg").textContent = (data.redefinida ? "Senha redefinida. " : "Acesso criado. ") + "Login: " + data.login;
-    const texto = `Olá, ${m.full_name.trim().split(/\s+/)[0]}! Seu acesso ao aplicativo da IMCA está pronto.\n${location.origin + location.pathname}\nLogin: seu telefone com DDD\nPrimeira senha: sua data de nascimento, só os números (dia, mês e ano).\nNo primeiro acesso, crie uma nova senha.`;
+    const texto = `${saudacao(m.full_name)}\n\nSeu acesso ao aplicativo da IMCA está pronto.\n${location.origin + location.pathname}\nLogin: seu telefone com DDD\nPrimeira senha: sua data de nascimento, só os números (dia, mês e ano).\nNo primeiro acesso, crie uma nova senha.`;
     $("enviar").innerHTML = `<a class="bt" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${fone(m.phone)}?text=${encodeURIComponent(texto)}">Enviar acesso pelo WhatsApp</a>`;
   };
 }
