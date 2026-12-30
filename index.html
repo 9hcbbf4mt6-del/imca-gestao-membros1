@@ -369,7 +369,7 @@ async function abrir(k) {
     if (k === "membros") lista.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity) || 0);
     if (k === "cultos") lista.reverse();
     selecionados.clear();
-    tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Grupos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) && k !== "movimentacao" ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📎 Anexar documentos organizados (ZIP)<input type="file" accept=".zip" hidden onchange="importarDocumentos(this)"></label><p class="msg" id="msgDocs"></p>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label> <label class="bt sec" style="display:inline-block">🖼️ Importar fotos (ZIP ou imagens)<input type="file" accept=".zip,image/jpeg,image/png" multiple hidden onchange="importarFotos(this)"></label><p class="msg" id="msgFotos"></p><p class="msg" id="avisoPdf"></p>` : ""}
+    tela(`${voltar}<h2>${M[k][1]}</h2>${k === "ministerios" ? `<button class="bt" onclick="telaDepartamentos().catch(falha)">👥 Grupos por idade</button>` : ""}${k === "convertidos" || k === "visitantes" ? `<button class="bt" onclick="telaDepartamentos('${k}').catch(falha)">👥 Separar por idade e relatório</button>` : ""}${podeEditar(k) && k !== "movimentacao" ? `<button class="bt" onclick="editar('${k}')">Novo registro</button>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📎 Anexar documentos organizados (ZIP)<input type="file" accept=".zip" hidden onchange="importarDocumentos(this)"></label> <button class="bt sec" onclick="baixarFichasDigitar(this)">📥 Baixar fichas que faltam digitar (ZIP)</button><p class="msg" id="msgDocs"></p>` : ""}${k === "membros" && podeEditar(k) ? `<label class="bt sec" style="display:inline-block">📄 Cadastrar fichas em PDF ou imagem (uma ou várias)<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onchange="fichaPdf(this)"></label> <label class="bt sec" style="display:inline-block">🖼️ Importar fotos (ZIP ou imagens)<input type="file" accept=".zip,image/jpeg,image/png" multiple hidden onchange="importarFotos(this)"></label><p class="msg" id="msgFotos"></p><p class="msg" id="avisoPdf"></p>` : ""}
       ${k === "membros" ? `<button class="bt" onclick="telaIncompletos().catch(falha)">🔎 Cadastros incompletos</button> <button class="bt sec" onclick="baixarContatosMembros()">⬇️ Baixar lista com nomes, aniversários e telefones</button>` : ""}
       <input placeholder="${k === "criancas" ? "Pesquisar por nome da criança, pai ou mãe" : "Pesquisar"}" oninput="${k === "membros" ? "pagina=0;" : ""}filtrar('${k}',this.value)">
       ${k === "membros" ? `<label>Ordenar por<select id="ordemMembros" onchange="ordemMembros=this.value;pagina=0;filtrar('membros',$('app').querySelector('input[placeholder=Pesquisar]').value)">
@@ -381,6 +381,7 @@ async function abrir(k) {
       ${k === "membros" ? `<button class="bt sec" onclick="baixarSelecionados('${k}','png',this)">Carteirinhas em uma pasta (ZIP)</button>` : ""}
       ${k === "membros" && podeEditar(k) ? `<button class="bt" onclick="publicarTodos(this)">📲 Publicar documentos de todos</button>` : ""}
       <p class="msg" id="msgLote"></p>` : ""}
+      ${k === "membros" ? `<p><small>${bolinha} Tem cargo eclesiástico na IMCA ou tinha na igreja anterior</small></p>` : ""}
       <div class="area"><table><thead><tr>${campos.slice(0, k === "membros" || k === "criancas" || k === "movimentacao" ? 4 : 3).map(c => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody id="linhas"></tbody></table></div>${k === "membros" ? `<div id="paginas"></div>` : ""}`);
     if (k === "membros") guardarOpcoes();
     pagina = 0;
@@ -570,6 +571,15 @@ async function excluirLinha(k, id, botao) {
   if (k === "movimentacao") await carregarInativos();
   filtrar(k, $("app").querySelector('input[oninput*="filtrar("]').value);
 }
+/* Bolinha azul: quem tem cargo eclesiástico na IMCA ou informou que tinha na igreja anterior */
+const ehCargo = t => /\b(obreir|cooperador|diacon|evangelista|missionari|presbiter|pastor|bispo|apostol|reverend)/.test(chaveNome(t));
+const bolinha = `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#2563eb;vertical-align:-1px;margin-right:5px" role="img" aria-label="Cargo eclesiástico" title="Cargo eclesiástico"></span>`;
+function sinalCargo(m) {
+  const antes = String(m.previous_role || "").replace(/^sim\b[\s,!.:-]*/i, ""), onde = [];
+  if (ehCargo(m.cargo)) onde.push(`${m.cargo} na IMCA`);
+  if (ehCargo(antes)) onde.push(`${antes} na igreja anterior`);
+  return {antes: onde.length ? bolinha : "", depois: onde.length ? `<br><small style="color:#1d4ed8">${esc(onde.join(" • "))}</small>` : ""};
+}
 function filtrar(k, busca) {
   const campos = M[k][4];
   // mais recente primeiro; dentro do dia, continua em ordem de nome
@@ -601,7 +611,7 @@ function filtrar(k, busca) {
         <label style="display:inline-block;margin-right:10px"><input type="checkbox" class="caixa" onchange="marcarBatismo('${dia}', this.checked)"> Selecionar este batismo</label>
         <button class="bt sec" onclick="certificadosDoBatismo('${dia}', this)">📜 Certificados deste batismo (PDF)</button></td></tr>`;
     }
-    return titulo + `<tr>${campos.slice(0, k === "membros" || k === "criancas" || k === "movimentacao" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${k === "batismos" ? `data-batismo="${r.data_batismo || ""}"` : ""} ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${esc(mostra(r[c[0]], c[2]))}${k === "membros" && c[0] === "full_name" && ordemMembros === "entrada" ? `<br><small>${r.data_membro ? "Entrada: " + mostra(r.data_membro, "date") : "Sem data de entrada"}</small>` : ""}${k === "membros" && c[0] === "full_name" && inativo(r) ? `<br><small style="color:#b91c1c"><b>Inativo</b></small>` : ""}${k === "membros" && c[0] === "full_name" ? ` <button class="bt sec" onclick="verCadastro('${r.id}')">👁️ Ver cadastro</button>` : ""}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${botaoApagar(k, r)}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>${botaoNotificar(k === "agenda" ? "evento" : "comunicado", r.id)}` : ""}${k === "devocionais" ? botaoNotificar("devocional", r.id) : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
+    return titulo + `<tr>${campos.slice(0, k === "membros" || k === "criancas" || k === "movimentacao" ? 4 : 3).map((c, i) => `<td>${i === 0 && DOCS[k] ? `<input type="checkbox" class="caixa doc" value="${r.id}" ${k === "batismos" ? `data-batismo="${r.data_batismo || ""}"` : ""} ${selecionados.has(r.id) ? "checked" : ""} onchange="this.checked ? selecionados.add(this.value) : selecionados.delete(this.value)">` : ""}${k === "membros" && c[0] === "full_name" ? sinalCargo(r).antes : ""}${esc(mostra(r[c[0]], c[2]))}${k === "membros" && c[0] === "full_name" ? sinalCargo(r).depois : ""}${k === "membros" && c[0] === "full_name" && ordemMembros === "entrada" ? `<br><small>${r.data_membro ? "Entrada: " + mostra(r.data_membro, "date") : "Sem data de entrada"}</small>` : ""}${k === "membros" && c[0] === "full_name" && inativo(r) ? `<br><small style="color:#b91c1c"><b>Inativo</b></small>` : ""}${k === "membros" && c[0] === "full_name" ? ` <button class="bt sec" onclick="verCadastro('${r.id}')">👁️ Ver cadastro</button>` : ""}</td>`).join("")}<td><button class="bt sec" onclick="editar('${k}','${r.id}')">${podeEditar(k) ? "Editar" : "Ver"}</button>${k === "visitantes" ? `<button class="bt" onclick="telaSub('retornos','${r.id}').catch(falha)">Retornos</button>` : ""}${k === "familias" ? `<button class="bt" onclick="telaSub('atendimentos','${r.id}').catch(falha)">Atendimentos</button>` : ""}${botaoApagar(k, r)}${k === "ministerios" ? `<button class="bt" onclick="telaMinisterio('${r.id}').catch(falha)">Integrantes</button>` : ""}${k === "oracao" ? `<button class="bt" onclick="telaSub('oracao','${r.id}').catch(falha)">Histórico</button>` : ""}${k === "cultos" ? `<button class="bt" onclick="telaFrequencia('${r.id}').catch(falha)">Frequência</button>${perfil === "administrativo" ? `<button class="bt sec" onclick="excluirCulto('${r.id}')">Excluir</button>` : ""}` : ""}${k === "agenda" || k === "comunicados" ? `<button class="bt" onclick="avisar('${k}','${r.id}')">WhatsApp</button>${botaoNotificar(k === "agenda" ? "evento" : "comunicado", r.id)}` : ""}${k === "devocionais" ? botaoNotificar("devocional", r.id) : ""}${k === "membros" ? `<button class="bt sec" onclick="telaAnexos('${r.id}')">Anexos</button>${podeEditar(k) ? `<button class="bt sec" onclick="telaAcesso('${r.id}')">Acesso</button>` : ""}` : ""}${DOCS[k] ? `<button class="bt sec" onclick="documentos('${k}','${r.id}')">Documentos</button>` : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="5">Nenhum registro encontrado.</td></tr>`;
   if (k === "membros" && visiveis.length) marcarFichas(visiveis);
   if (k === "movimentacao") linhasSemRegistro(busca);
@@ -647,7 +657,7 @@ function organizarCadastro(form) {
 function guardarOpcoes() {
   const app = $("app"), caixa = document.createElement("details");
   caixa.innerHTML = '<summary class="bt sec" style="display:inline-block">⚙️ Mais opções</summary>';
-  const itens = ['label.bt', 'input[onchange^="selecionarTodosDocs"]', 'button[onclick^="baixarSelecionados"]', 'button[onclick^="publicarTodos"]', '#msgLote']
+  const itens = ['label.bt', 'input[onchange^="selecionarTodosDocs"]', 'button[onclick^="baixarSelecionados"]', 'button[onclick^="publicarTodos"]', 'button[onclick^="baixarFichasDigitar"]', '#msgLote']
     .flatMap(q => [...app.querySelectorAll(q)]).map(el => el.tagName === "INPUT" ? el.closest("label") : el);
   app.querySelector("input[placeholder=Pesquisar]").before(caixa);
   caixa.append(...itens);
@@ -1256,7 +1266,7 @@ async function buscarMembro(texto) {
     if ($("busca").value !== texto) return;
     lista = membros;
     const lst = membros.filter(m => !menorDe12(m) && chaveNome(m.full_name).includes(q)).slice(0, 8);
-    area.innerHTML = lst.map(m => `<p><b>${esc(m.full_name)}</b>${String(m.status).toLowerCase() === "inativo" ? " (inativo)" : ""}<br><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha</button><button class="bt" onclick="documentos('membros','${m.id}')">Documentos</button><button class="bt sec" onclick="telaAnexos('${m.id}')">Anexos</button></p>`).join("") || "<p>Nenhum membro encontrado.</p>";
+    area.innerHTML = lst.map(m => `<p>${sinalCargo(m).antes}<b>${esc(m.full_name)}</b>${String(m.status).toLowerCase() === "inativo" ? " (inativo)" : ""}${sinalCargo(m).depois}<br><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha</button><button class="bt" onclick="documentos('membros','${m.id}')">Documentos</button><button class="bt sec" onclick="telaAnexos('${m.id}')">Anexos</button></p>`).join("") || "<p>Nenhum membro encontrado.</p>";
   } catch (e) { buscaCache = null; area.innerHTML = `<p class="msg">${esc(e.message)}</p>`; }
 }
 async function painelVisitas() {
@@ -2992,6 +3002,61 @@ async function telaAnexos(id) {
       <td><button class="bt sec" onclick="abrirAnexo('${id}','${esc(a.name)}')">Baixar</button><button class="bt" onclick="recortarFoto('${id}','${esc(a.name)}')">Usar foto</button><button class="bt sec" onclick="apagarAnexo('${id}','${esc(a.name)}')">Apagar</button></td></tr>`).join("") || "<tr><td>Nenhum anexo.</td></tr>"}</table></div>`);
   if (!podeEditar("membros")) $("app").querySelectorAll('label, [onclick^="anexar"], [onclick^="apagarAnexo"], [onclick^="recortarFoto"]').forEach(x => x.remove());
 }
+/* Junta os anexos de quem ainda não tem a ficha digitada, em partes de até 18 MB. A ficha digitada é reconhecida pelo começo do arquivo. */
+async function baixarFichasDigitar(botao) {
+  const aviso = $("msgDocs"), LIMITE = 18e6;
+  botao.disabled = true;
+  try {
+    aviso.textContent = "Procurando as fichas...";
+    const membros = await todos("members", "full_name"), pessoas = [];
+    let vistos = 0;
+    const baixar = async caminho => {
+      const {data, error} = await db.storage.from("documentos").download(caminho);
+      if (error) throw new Error(caminho.split("_").pop() + ": " + error.message);
+      return data;
+    };
+    for (let i = 0; i < membros.length; i += 8) {
+      await Promise.all(membros.slice(i, i + 8).map(async m => {
+        const {data, error} = await db.storage.from("documentos").list(`anexos/${m.id}`);
+        if (error) throw error;
+        const itens = (data || []).filter(a => a.id), blobs = new Map();
+        for (const a of itens.filter(a => /Ficha-de-cadastro\.pdf$/i.test(a.name))) {
+          const blob = await baixar(`anexos/${m.id}/${a.name}`);
+          if ((await blob.slice(0, 300).text()).includes("ReportLab")) return; // já tem a digitada
+          blobs.set(a.name, blob);
+        }
+        if (!itens.length) return;
+        const arquivos = [];
+        for (const a of itens) arquivos.push({nome:a.name, blob:blobs.get(a.name) || await baixar(`anexos/${m.id}/${a.name}`)});
+        pessoas.push({nome:m.full_name, arquivos});
+      }));
+      vistos = Math.min(i + 8, membros.length);
+      if (!aviso.isConnected) return; // saiu da tela
+      aviso.textContent = `Conferindo ${vistos} de ${membros.length}... não feche esta tela.`;
+    }
+    if (!pessoas.length) return aviso.textContent = "✅ Todas as fichas anexadas já têm a versão digitada.";
+    pessoas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    const partes = [[]];
+    let peso = 0;
+    for (const p of pessoas) {
+      const tam = p.arquivos.reduce((s, a) => s + a.blob.size, 0);
+      if (peso && peso + tam > LIMITE) { partes.push([]); peso = 0; }
+      partes.at(-1).push(p); peso += tam;
+    }
+    aviso.textContent = `${pessoas.length} pessoa(s) sem ficha digitada. Toque em cada botão para baixar: `;
+    for (const [i, parte] of partes.entries()) {
+      const zip = new JSZip();
+      for (const p of parte) for (const a of p.arquivos) zip.file(`${p.nome.replace(/[\\/:*?"<>|]/g, "")}/${a.nome}`, a.blob);
+      const url = URL.createObjectURL(await zip.generateAsync({type:"blob"})), link = document.createElement("a");
+      link.className = "bt"; link.style.display = "inline-block"; link.href = url;
+      link.download = `Fichas_para_digitar_${i + 1}_de_${partes.length}.zip`;
+      link.textContent = `⬇️ Parte ${i + 1} de ${partes.length}`;
+      aviso.append(link, " ");
+    }
+  } catch (e) { aviso.textContent = "Não foi possível juntar as fichas: " + e.message; }
+  finally { botao.disabled = false; }
+}
+
 /* ZIP com uma pasta por pessoa (nome completo) e os documentos dentro. Só anexa em quem já é membro; não cria cadastro. */
 async function importarDocumentos(input) {
   const aviso = $("msgDocs"), arquivo = input.files[0];
