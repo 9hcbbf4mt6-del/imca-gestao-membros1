@@ -1851,6 +1851,27 @@ const PEDIDOS = {
   telefone: "📱 Seu telefone com DDD",
   ficha: "📄 Sua ficha de membro preenchida"
 };
+/* Quem não tem ficha recebe as perguntas da ficha; o que já está no cadastro não é perguntado de novo */
+const PERGUNTAS = [
+  ["Nome completo", () => true],
+  ["Data de nascimento", m => !m.birth_date],
+  ["CPF", m => !m.cpf],
+  ["Cidade e estado onde nasceu", m => !m.naturalidade],
+  ["Nacionalidade", m => !m.nacionalidade],
+  ["Nome do pai", m => !m.nome_pai],
+  ["Nome da mãe", m => !m.nome_mae],
+  ["Estado civil", m => !m.marital_status],
+  ["Se for casado(a), nome do cônjuge e data da união", m => !m.nome_conjuge && !/solteir|divorc|vi[úu]v/i.test(m.marital_status || "")],
+  ["Profissão", m => !m.profissao],
+  ["Escolaridade", m => !m.escolaridade],
+  ["Endereço completo (rua, número, bairro e cidade)", m => !m.address || !m.bairro || !m.municipio],
+  ["CEP", m => !m.cep],
+  ["Telefone com DDD", m => !fone(m.phone)],
+  ["E-mail", m => !m.email],
+  ["Data do batismo nas águas", m => !m.data_batismo],
+  ["Veio de outra igreja? Qual?", m => !m.previous_church],
+  ["Exercia algum cargo ou função na igreja anterior? Qual?", m => !m.previous_role]
+];
 const itensPedido = m => Object.keys(PEDIDOS).filter(k => FALTAS[k][2](m));
 const podePedir = m => podeEditar("membros") && !semNome(m) && itensPedido(m).length > 0;
 function pedidoFeito(id) {
@@ -1858,18 +1879,32 @@ function pedidoFeito(id) {
   try { dia = localStorage.getItem("pedido:" + id); } catch {}
   return dia ? ` ✅ WhatsApp aberto em ${mostra(dia,"date")}` : "";
 }
-function textoPedido(m) {
+function textoPedido(m, semFicha) {
   const n = m.full_name.trim().split(/\s+/)[0], nome = n[0].toUpperCase() + n.slice(1).toLowerCase();
-  const itens = itensPedido(m), carteirinha = itens.includes("foto") || itens.includes("aniversario");
-  return `Olá, ${nome}! Tudo bem?\n\nAqui é da Secretaria da Igreja Missionária Casa de Adoração. Estamos completando o seu cadastro${carteirinha ? " para preparar a sua carteirinha de membro" : ""} e ainda precisamos de:\n\n${itens.map(k => PEDIDOS[k]).join("\n")}\n\nPode me enviar por aqui mesmo, por favor?\n\n${ASSINATURA}`;
+  const itens = itensPedido(m).filter(k => semFicha ? k === "foto" : k !== "ficha");
+  const carteirinha = FALTAS.foto[2](m) || FALTAS.aniversario[2](m);
+  const abre = `Olá, ${nome}! Tudo bem?\n\nAqui é da Secretaria da Igreja Missionária Casa de Adoração. Estamos completando o seu cadastro${semFicha ? " e a sua ficha de membro" : ""}${carteirinha ? " para preparar a sua carteirinha" : ""}`;
+  if (!semFicha) return `${abre} e ainda precisamos de:\n\n${itens.map(k => PEDIDOS[k]).join("\n")}\n\nPode me enviar por aqui mesmo, por favor?\n\n${ASSINATURA}`;
+  const perguntas = PERGUNTAS.filter(p => p[1](m)).map((p, i) => `${i + 1}. ${p[0]}${p[0].endsWith("?") ? "" : ":"}`);
+  return `${abre}. Pode me responder estas perguntas por aqui mesmo, por favor?\n\n${perguntas.join("\n")}\n\nSe alguma não for o seu caso, é só escrever "não".${itens.length ? `\n\nE me envie também:\n${itens.map(k => PEDIDOS[k]).join("\n")}` : ""}\n\n${ASSINATURA}`;
 }
-function pedirDados(id) {
-  const m = lista.find(x => x.id === id), numero = fone(m.phone), d = document.createElement("dialog");
+async function temFicha(id) {
+  if (incFichas) return incFichas.has(id);
+  const {data, error} = await db.storage.from("documentos").list(`anexos/${id}`); // ainda conferindo a lista: olha só esta pessoa
+  if (error) throw error;
+  return data.some(a => a.name.includes("Ficha-de-cadastro"));
+}
+async function pedirDados(id) {
+  const m = lista.find(x => x.id === id);
+  let semFicha;
+  try { semFicha = !(await temFicha(id)); } catch (e) { return alert("Não foi possível conferir a ficha: " + e.message); }
+  if (!$("incLinhas") || $("pedido")) return; // saiu da tela ou tocou duas vezes
+  const numero = fone(m.phone), d = document.createElement("dialog");
   d.id = "pedido";
   d.style.cssText = "width:min(560px,92vw);max-height:88vh;border:0;border-radius:14px;padding:18px";
   d.innerHTML = `<h2>${esc(m.full_name)}</h2>
     <p>${numero ? `Vai para: <b>${esc(m.phone)}</b>` : "⚠️ Sem telefone no cadastro. O WhatsApp vai abrir para você escolher o contato."}</p>
-    <label>Mensagem (pode editar antes de enviar)<textarea rows="14" style="width:100%">${esc(textoPedido(m))}</textarea></label>
+    <label>Mensagem (pode editar antes de enviar)<textarea rows="14" style="width:100%">${esc(textoPedido(m, semFicha))}</textarea></label>
     <a class="bt" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener">Abrir WhatsApp</a>
     <button type="button" class="bt sec" onclick="this.closest('dialog').close()">Cancelar</button>`;
   const texto = d.querySelector("textarea"), link = d.querySelector("a");
