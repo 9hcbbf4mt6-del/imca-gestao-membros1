@@ -1421,9 +1421,59 @@ async function certificado(tipo, r) {
   }
   return c;
 }
+/* Trata a foto da carteirinha: só ruído, luz, contraste e nitidez. Não redesenha nada: o rosto e o tom de pele ficam iguais.
+   A foto guardada não muda; o ajuste é feito apenas na hora de montar a carteirinha. */
+function melhorarFoto(img, w, h) {
+  const nova = (a, b) => { const c = document.createElement("canvas"); c.width = a; c.height = b; const x = c.getContext("2d", {willReadFrequently:true}); x.imageSmoothingQuality = "high"; return [c, x]; };
+  // recorta no formato do quadro
+  const s = Math.max(w / img.width, h / img.height), rw = w / s, rh = h / s;
+  let [c, x] = nova(Math.max(1, Math.round(rw)), Math.max(1, Math.round(rh)));
+  x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(img, (img.width - rw) / 2, (img.height - rh) / 2, rw, rh, 0, 0, c.width, c.height);
+  // foto grande: diminui aos poucos para não perder detalhe
+  while (c.width > w * 2) { const [d, y] = nova(Math.round(c.width / 2), Math.round(c.height / 2)); y.drawImage(c, 0, 0, d.width, d.height); c = d; }
+  const [f, g] = nova(w, h);
+  g.drawImage(c, 0, 0, w, h);
+  const dados = g.getImageData(0, 0, w, h), p = dados.data, n = w * h;
+  const L = new Float32Array(n), hist = new Uint32Array(256);
+  for (let i = 0; i < n; i++) { L[i] = .299 * p[i*4] + .587 * p[i*4+1] + .114 * p[i*4+2]; hist[L[i] | 0]++; }
+  const corte = q => { let t = 0; for (let v = 0; v < 256; v++) if ((t += hist[v]) >= n * q) return v; return 255; };
+  const p1 = corte(.01), p99 = corte(.99);
+  let media = 0; for (let i = 0; i < n; i++) media += L[i] / n;
+  const luz = Math.min(1.04, Math.max(1, 225 / Math.max(1, p99)));                // quase nada, e só se a foto inteira estiver escura: não pode clarear a pele
+  const contraste = Math.min(1.08, Math.max(1, 225 / Math.max(1, (p99 - p1) * luz))); // só reforça se a foto estiver apagada
+  // tira o granulado sem borrar as bordas
+  const peso = Float32Array.from({length:256}, (_, d) => Math.exp(-d * d / 40)), D = new Float32Array(n);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const o = L[j*w+i]; let t = 0, k = 0;
+    for (let b = -2; b <= 2; b++) { const jj = j + b; if (jj < 0 || jj >= h) continue;
+      for (let a = -2; a <= 2; a++) { const ii = i + a; if (ii < 0 || ii >= w) continue;
+        const v = L[jj*w+ii], q = peso[Math.abs(v - o) | 0]; t += v * q; k += q; } }
+    D[j*w+i] = o * .5 + t / k * .5;
+  }
+  // desfoque para medir a nitidez (duas passadas)
+  const raio = Math.max(1, Math.min(4, Math.round(1.5 * Math.max(1, s))));
+  const passar = (e, dx, dy) => { const r = new Float32Array(n);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let t = 0, k = 0;
+      for (let a = -raio; a <= raio; a++) { const ii = i + a * dx, jj = j + a * dy; if (ii < 0 || jj < 0 || ii >= w || jj >= h) continue; t += e[jj*w+ii]; k++; }
+      r[j*w+i] = t / k; }
+    return r; };
+  const B = passar(passar(D, 1, 0), 0, 1);
+  for (let i = 0; i < n; i++) {
+    const nit = Math.max(-22, Math.min(22, (D[i] - B[i]) * .9));
+    const novo = (media + (D[i] - media) * contraste) * luz + nit, dif = novo - L[i] * luz;
+    for (let k = 0; k < 3; k++) p[i*4+k] = p[i*4+k] * luz + dif;
+  }
+  g.putImageData(dados, 0, 0);
+  return f;
+}
 async function carteirinha(m) {
   const temFoto = String(m.photo_url || "").startsWith(m.id);
-  const [c, x] = await tela2d(temFoto ? "carteirinha_com_foto" : "carteirinha_sem_foto");
+  let [c, x] = await tela2d(temFoto ? "carteirinha_com_foto" : "carteirinha_sem_foto");
+  if (temFoto && c.width < 1500) { // com o dobro do tamanho a foto e as letras saem mais nítidas
+    const g = document.createElement("canvas"); g.width = c.width * 2; g.height = c.height * 2;
+    x = g.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(c, 0, 0, g.width, g.height); c = g;
+  }
   x.scale(c.width / 1011, c.width / 1011);
   const escrever = (t, y) => {
     let tam = 31;
@@ -1436,9 +1486,9 @@ async function carteirinha(m) {
   if (temFoto) {
     const f = await imagemDe("fotos", m.photo_url);
     const [dx, dy, w, h] = [758, 226, 201, 304];
-    const s = Math.max(w / f.width, h / f.height);
+    const k = c.width / 1011;
     x.save(); x.beginPath(); x.roundRect(dx, dy, w, h, 14); x.clip();
-    x.drawImage(f, dx + (w - f.width * s) / 2, dy + (h - f.height * s) / 2, f.width * s, f.height * s);
+    x.drawImage(melhorarFoto(f, Math.round(w * k), Math.round(h * k)), dx, dy, w, h);
     x.restore();
   }
   return c;
@@ -1853,13 +1903,14 @@ function mostrarIncompletos() {
   $("incLinhas").innerHTML = escolhidos.filter(m => chaveNome(m.full_name).includes(q)).map(m =>
     `<tr><td><button class="bt sec" onclick="verCadastro('${m.id}')">${esc(m.full_name)}</button><br><small>${esc(oQueFalta(m).join(" • "))}</small>${podePedir(m) ? `<br><button class="bt" onclick="pedirDados('${m.id}')">💬 Enviar pelo WhatsApp</button><small id="ped_${m.id}">${pedidoFeito(m.id)}</small>` : ""}</td></tr>`).join("") || `<tr><td>${incTipo === "ficha" && !incFichas ? "Conferindo as fichas..." : "Ninguém nesta lista."}</td></tr>`;
 }
-/* Pedido pelo WhatsApp do que falta no cadastro: a equipe confere, edita e envia (data de entrada não se pede, é informação da igreja) */
+/* Pedido pelo WhatsApp do que falta no cadastro: a equipe confere, edita e envia */
 const PEDIDOS = {
   foto: "📷 Uma foto sua, de rosto e com fundo claro",
   aniversario: "🎂 Sua data de nascimento (dia, mês e ano)",
   cpf: "🪪 Seu CPF",
   telefone: "📱 Seu telefone com DDD",
-  ficha: "📄 Sua ficha de membro preenchida"
+  ficha: "📄 Sua ficha de membro preenchida",
+  entrada: "📅 A data em que você se tornou membro. Por favor, verifique no seu Certificado de Membro e nos confirme a data que está nele. Se preferir, envie uma foto do certificado. Se não estiver com ele, é só nos avisar."
 };
 /* Quem não tem ficha recebe as perguntas da ficha; o que já está no cadastro não é perguntado de novo */
 const PERGUNTAS = [
@@ -1891,7 +1942,7 @@ function pedidoFeito(id) {
 }
 function textoPedido(m, semFicha) {
   const n = m.full_name.trim().split(/\s+/)[0], nome = n[0].toUpperCase() + n.slice(1).toLowerCase();
-  const itens = itensPedido(m).filter(k => semFicha ? k === "foto" : k !== "ficha");
+  const itens = itensPedido(m).filter(k => semFicha ? k === "foto" || k === "entrada" : k !== "ficha");
   const carteirinha = FALTAS.foto[2](m) || FALTAS.aniversario[2](m);
   const abre = `Olá, ${nome}! Tudo bem?\n\nAqui é da Secretaria da Igreja Missionária Casa de Adoração. Estamos completando o seu cadastro${semFicha ? " e a sua ficha de membro" : ""}${carteirinha ? " para preparar a sua carteirinha" : ""}`;
   if (!semFicha) return `${abre} e ainda precisamos de:\n\n${itens.map(k => PEDIDOS[k]).join("\n")}\n\nPode me enviar por aqui mesmo, por favor?\n\n${ASSINATURA}`;
