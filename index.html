@@ -169,8 +169,103 @@ async function todos(tabela, ordem = "id") {
     if (data.length < 1000) return tudo;
   }
 }
-const tela = html => $("app").innerHTML = html;
-const voltar = `<button class="bt sec" onclick="inicio()">Voltar</button>`;
+const tela = html => { registrarTela(); return $("app").innerHTML = html; };
+/* ===== Caminho das telas: "Voltar" (e o voltar do celular) vai para a tela anterior, uma por vez ===== */
+const pilha = [], SESSAO = String(Date.now()); // pilha: telas abertas, da primeira até a atual
+let telaPendente = null, ignorarVolta = 0;
+const NAVEGAVEIS = ["inicio","abrir","editar","avisar","aniversarios","relatorios","telaBackup","telaSub","painelCrescimento","telaFichas","telaSemNome","telaDepartamentos","telaIncompletos","buscarFichas","telaFrequencia","relatorioFrequencia","historicoFrequencia","telaAgenda","telaSeries","editarSerie","telaHistorico","telaMinisterio","telaReconhecimento","historicoMinisterial","telaCorpo","telaCertificados","documentos","telaModelos","fichasEmLote","telaAnexos","recortarFoto","telaAcesso","telaMinhaSenha"];
+const MESMA_TELA = {telaModelos:"modelos", telaFichas:"fichas", telaFrequencia:"frequencia", telaReconhecimento:"reconhecimento", telaCorpo:"corpo", telaAgenda:"agenda", painelCrescimento:"painel", telaHistorico:"historico", telaCertificados:"certificados", aniversarios:"aniversarios", relatorios:"relatorios", telaBackup:"backup"};
+const POR_REGISTRO = ["editar","avisar","telaSub","historicoFrequencia","telaMinisterio","historicoMinisterial","documentos","telaAnexos","telaAcesso"]; // nas outras, mudar mês ou período é a mesma tela
+const SEM_RETORNO = ["editar","editarSerie","fichasEmLote","recortarFoto","telaMinhaSenha"]; // formulários: depois de sair, não se volta para eles
+const chaveTela = (nome, args) => nome === "abrir" ? "abrir:" + args[0] : MESMA_TELA[nome] ? "abrir:" + MESMA_TELA[nome] : POR_REGISTRO.includes(nome) ? `${nome}:${args[0]}:${args[1] ?? ""}` : nome;
+const camposDaTela = () => [...$("app").querySelectorAll("input,select")].filter(c => !c.closest("table,form") && !["file","checkbox","radio","password","hidden"].includes(c.type));
+function andarHistorico(n) {
+  if (!n) return;
+  const vez = ++ignorarVolta;
+  history.go(n);
+  setTimeout(() => { if (ignorarVolta === vez) ignorarVolta = 0; }, 1000);
+}
+function registrarTela() {
+  const p = telaPendente;
+  telaPendente = null;
+  if (!p) return;
+  const atual = pilha.length - 1, topo = pilha[atual], i = pilha.findIndex(t => t.chave === p.chave), nova = {chave:p.chave, nome:p.nome, args:p.args};
+  if (i >= 0 && i === atual) return void Object.assign(topo, nova);
+  const formulario = topo && SEM_RETORNO.includes(topo.nome);
+  if (topo && !formulario) Object.assign(topo, p.antes, {campos:camposDaTela().map(c => [c.id || c.placeholder, c.value]), rolagem:window.scrollY, pagina, incTipo});
+  const estado = n => ({imca:SESSAO, n});
+  if (i >= 0) {
+    pilha.length = i + 1;
+    if (formulario && i === atual - 1) p.restaurar = pilha[i];
+    Object.assign(pilha[i], nova);
+    andarHistorico(i - atual);
+  } else if (!topo || formulario) {
+    pilha[Math.max(atual, 0)] = nova;
+    history.replaceState(estado(pilha.length - 1), "");
+  } else {
+    pilha.push(nova);
+    history.pushState(estado(pilha.length - 1), "");
+  }
+  window.scrollTo(0, 0);
+}
+/* Volta com a pesquisa, os filtros, a página e a altura em que a pessoa estava */
+function restaurarTela(t) {
+  if (pilha.at(-1) !== t || !t.campos) return;
+  const agora = camposDaTela();
+  for (const [quem, valor] of t.campos) {
+    const c = agora.find(c => (c.id || c.placeholder) === quem);
+    if (!quem || !c || c.value === valor) continue;
+    c.value = valor;
+    if (c.value === valor) c.dispatchEvent(new Event(c.tagName === "SELECT" || c.type === "date" ? "change" : "input", {bubbles:true}));
+  }
+  if (t.chave === "telaIncompletos" && t.incTipo) { incTipo = t.incTipo; mostrarIncompletos(); }
+  if (t.chave === "abrir:membros" && t.pagina) { pagina = t.pagina; filtrar("membros", $("app").querySelector('input[placeholder=Pesquisar]')?.value || ""); }
+  if (window.scrollY < 5) window.scrollTo(0, t.rolagem);
+}
+async function irParaTela(n) {
+  const t = pilha[n];
+  pilha.length = n + 1;
+  telaPendente = null;
+  if (t.lista) ({lista, refs, pessoas} = t);
+  tela("<p>Carregando...</p>");
+  const args = ["telaAgenda","aniversarios"].includes(t.nome) ? [0] : t.args; // continua no mesmo mês
+  try { await window[t.nome](...args); } catch (e) { return falha(e); }
+  restaurarTela(t);
+}
+function voltarTela() {
+  if (pilha.length < 2) return perfil ? inicio() : entrou();
+  andarHistorico(-1);
+  return irParaTela(pilha.length - 2);
+}
+window.addEventListener("popstate", e => {
+  if (ignorarVolta) { ignorarVolta--; return; }
+  if (!pilha.length) return;
+  const atual = pilha.length - 1, nosso = e.state?.imca === SESSAO, n = nosso ? e.state.n : atual - 1;
+  const janela = [...document.querySelectorAll("dialog[open]")].at(-1);
+  if (janela && n < atual) { // com uma janela aberta, o voltar do celular só fecha a janela
+    janela.close();
+    return nosso ? andarHistorico(atual - n) : history.pushState({imca:SESSAO, n:atual}, "");
+  }
+  if (n > atual) return andarHistorico(atual - n);
+  if (n < 0 || n === atual) return;
+  if (!nosso) history.replaceState({imca:SESSAO, n}, "");
+  irParaTela(n);
+});
+function ligarNavegacao() {
+  for (const nome of NAVEGAVEIS) {
+    const original = window[nome];
+    window[nome] = function (...args) {
+      if (!perfil) return original(...args);
+      if (nome === "buscarFichas" && !args.length) args = [$("fbDe").value, $("fbAte").value];
+      const p = telaPendente = {nome, args, chave:chaveTela(nome, args), antes:{lista, refs, pessoas}};
+      const fim = () => { if (telaPendente === p) telaPendente = null; if (p.restaurar) restaurarTela(p.restaurar); };
+      const volta = original(...args);
+      if (volta?.then) volta.then(fim, fim); else fim();
+      return volta;
+    };
+  }
+}
+const voltar = `<button class="bt sec" onclick="voltarTela()">← Voltar</button>`;
 const falha = e => tela(`${voltar}<p class="msg">${esc(e.message)}</p>`);
 
 async function entrou() {
@@ -595,7 +690,7 @@ function editar(k, id, previa, ficha) {
   if (k === "membros") organizarCadastro($("f"));
   if (k === "membros" && reg) mostrarFotoAtual(reg).catch(() => {});
   // o mesmo botão no alto, para não precisar rolar até o fim
-  $("f").insertAdjacentHTML("beforebegin", `<button type="button" class="bt sec" onclick="abrir('${k}')">← Voltar sem salvar</button>`);
+  $("f").insertAdjacentHTML("beforebegin", `<button type="button" class="bt sec" onclick="voltarTela()">← Voltar sem salvar</button>`);
 
   if (!podeEditar(k)) {
     $("f").querySelectorAll("input,select,textarea").forEach(c => c.disabled = true);
@@ -688,7 +783,7 @@ function editar(k, id, previa, ficha) {
       if (r.error || !r.data?.length) alert("A movimentação foi salva, mas o membro não foi inativado. Altere a situação no cadastro.");
     }
     if (DOCS[k]) return documentos(k, salvo.id);
-    abrir(k);
+    voltarTela();
   };
 }
 
@@ -846,7 +941,7 @@ async function avisar(k, id) {
       ? [r.titulo, "📅 " + mostra(r.inicio, "datetime-local"), r.local && "📍 " + r.local, r.descricao].filter(Boolean).join("\n")
       : [r.titulo, r.mensagem].filter(Boolean).join("\n");
     envio = await ativos();
-    tela(`<button class="bt sec" onclick="abrir('${k}')">Voltar</button><h2>Enviar aviso</h2>
+    tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Enviar aviso</h2>
       <label>Mensagem ({nome} vira o primeiro nome)<textarea id="textoWhats" rows="8">${esc(`Olá, {nome}!\n\n${detalhe}\n\n${ASSINATURA}`)}</textarea></label>
       <p>Envie somente a quem concordou em receber mensagens da igreja.</p>
       <label><input type="checkbox" id="todosSel" class="caixa" onchange="marcarTodos(this.checked)"> Selecionar todos</label>
@@ -1105,7 +1200,7 @@ async function telaSub(tipo, id) {
   if (tipo === "atendimentos") [membros, ligados] = await Promise.all([todos("members","full_name"), todos("familia_membros")]);
   ligados = ligados.filter(x => x.familia_id === id);
   const nomeM = new Map(membros.map(m => [m.id, m.full_name]));
-  tela(`<button class="bt sec" onclick="abrir('${c.pai}')">Voltar</button><h2>${c.titulo}: ${esc(pai[c.nome] || "sem nome")}</h2>
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>${c.titulo}: ${esc(pai[c.nome] || "sem nome")}</h2>
     ${tipo === "atendimentos" ? `<h3>Pessoas da família</h3>${ligados.map(l => `<p>${esc(nomeM.get(l.membro_id))} ${edita ? `<button class="bt sec" onclick="tirarDaFamilia('${l.id}','${id}')">Remover</button>` : ""}</p>`).join("") || "<p>Nenhum membro vinculado.</p>"}
       ${edita ? `<label>Vincular membro${campoMembro("novoMembro", membros.filter(m => !ligados.some(l => l.membro_id === m.id)).map(m => [m.id, m.full_name]))}</label><button class="bt sec" onclick="porNaFamilia('${id}')">Vincular</button>` : ""}<h3>Histórico</h3>` : ""}
     ${edita ? `<form id="fs">${c.campos.map(([col, rot, t, obr]) => {
@@ -1544,7 +1639,7 @@ async function telaSemNome() {
   tela("<p>Carregando...</p>");
   lista = await todos("members","full_name");
   const faltam = lista.filter(semNome).sort((a, b) => a.full_name.localeCompare(b.full_name, "pt-BR", {numeric:true}));
-  tela(`<button class="bt sec" onclick="telaFichas().catch(falha)">Voltar</button><h2>Fichas sem nome (${faltam.length})</h2>
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Fichas sem nome (${faltam.length})</h2>
     ${faltam.map(m => `<div id="sn_${m.id}" style="border:1px solid #dbe1ea;border-radius:12px;padding:12px;margin-bottom:12px"><b>${esc(m.full_name)}</b>
 <label>Nome completo<input class="nome" autocomplete="off"></label><label>Nascimento<input class="nasc" type="date" min="1900-01-01" max="2100-12-31" value="${m.birth_date || ""}"></label>
       <button class="bt" onclick="salvarNome('${m.id}', this)">Salvar nome</button><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha completa</button>${perfil === "administrativo" ? `<button class="bt sec" style="color:#b91c1c" onclick="excluirMembro('${m.id}', this)">🗑️ Excluir cadastro</button>` : ""}<p class="msg"></p><div class="previa"><p>Carregando a ficha...</p></div></div>`).join("") || "<p>Todas as fichas já têm nome.</p>"}`);
@@ -1644,7 +1739,7 @@ async function telaDepartamentos(origem = "membros") {
   const incompletos = pessoas.filter(m => !m[o.nasc] || (idadeDe(m[o.nasc]) >= 30 && !["Feminino","Masculino"].includes(m.sexo)));
   if (incompletos.length) grupos.push(["⚠️ Falta data de nascimento ou sexo (toque no nome para completar)", incompletos]);
   relatorioDep = {o, grupos};
-  tela(`<button class="bt sec" onclick="abrir('${o.voltar}')">Voltar</button><button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
     <h2>${o.titulo} por grupo</h2><p>Separação automática pela idade e pelo sexo do cadastro.</p>
     ${grupos.map(([titulo, itens], n) => `<h3>${titulo}: ${itens.length}</h3>${itens.length ? `<div class="area"><table><tbody>${itens.map(m => `<tr><td><button class="bt sec" onclick="editar('${o.voltar === "ministerios" ? "membros" : o.voltar}','${m.id}')">${esc(m[o.nome])}</button></td><td>${m[o.nasc] ? idadeDe(m[o.nasc]) + " anos" : "sem data"}</td><td>${esc(m[o.tel] || "")}</td></tr>`).join("")}</tbody></table></div>
       <button class="bt sec" onclick="baixarRelatorioDep(${n})">⬇️ Baixar este grupo</button>` : "<p>Ninguém neste grupo ainda.</p>"}`).join("")}
@@ -1711,13 +1806,16 @@ async function telaIncompletos() {
   tela("<p>Carregando...</p>");
   incFichas = null; incTipo = "";
   const conferidos = lista = await todos("members","full_name");
-  tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>🔎 Cadastros incompletos</h2>
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>🔎 Cadastros incompletos</h2>
     <p>Somente membros ativos. Toque em um botão para ver os nomes. Toque no nome para abrir o cadastro.</p>
     <div id="incBotoes"></div><p class="msg" id="incAviso"></p>
     <button class="bt sec" onclick="baixarIncompletos()">⬇️ Baixar esta lista em PDF</button>
     <input id="incBusca" placeholder="Pesquisar nome" oninput="mostrarIncompletos()"><h3 id="incTitulo"></h3>
     <div class="area"><table><tbody id="incLinhas"></tbody></table></div>`);
   mostrarIncompletos();
+  conferirFichas(conferidos);
+}
+async function conferirFichas(conferidos) {
   const pessoas = incPessoas(), achou = new Set();
   try {
     for (let i = 0; i < pessoas.length; i += 15) {
@@ -1844,7 +1942,7 @@ async function buscarFichas(de, ate) {
   lista = await todos("members","full_name");
   const dia = m => m.created_at ? new Date(m.created_at).toLocaleDateString("en-CA") : "";
   const achados = lista.filter(m => dia(m) >= de && dia(m) <= ate);
-  tela(`<button class="bt sec" onclick="telaFichas().catch(falha)">Voltar</button><button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
     <h2>Fichas cadastradas</h2><p><b>De ${mostra(de,"date")} a ${mostra(ate,"date")}: ${achados.length} ficha(s)</b></p>
     ${achados.length ? `<div class="area"><table><thead><tr><th>Nº</th><th>Nome</th><th>Cadastrada em</th><th>Nascimento</th><th class="semimp"></th></tr></thead><tbody>${achados.map(m => `<tr><td>${esc(m.numero ?? "")}</td><td>${esc(m.full_name)}</td><td>${mostra(dia(m),"date")}</td><td>${mostra(m.birth_date,"date")}</td>
       <td class="semimp"><button class="bt sec" onclick="editar('membros','${m.id}')">Ficha</button><button class="bt sec" onclick="telaAnexos('${m.id}')">Anexos</button></td></tr>`).join("")}</tbody></table></div>` : "<p>Nenhuma ficha cadastrada nesse período.</p>"}`);
@@ -1935,7 +2033,7 @@ async function relatorioFrequencia(de, ate) {
   const soma = porCulto.reduce((a, x) => a + x.p, 0), total = porCulto.reduce((a, x) => a + x.p + x.f, 0);
   freqDados = {cultos: noPeriodo, regs, nomes, de, ate};
   const pct = (p, f) => Math.round(100 * p / (p + f)) + "%";
-  tela(`<button class="bt sec" onclick="telaFrequencia().catch(falha)">Voltar</button><h2>Relatório de frequência</h2>
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Relatório de frequência</h2>
     <label>De<input type="date" id="rfDe" value="${de}"></label><label>Até<input type="date" id="rfAte" value="${ate}"></label>
     <button class="bt" onclick="relatorioFrequencia($('rfDe').value, $('rfAte').value).catch(falha)">Mostrar</button>
     <button class="bt sec" onclick="relatorioFrequencia().catch(falha)">Este mês</button>
@@ -1949,7 +2047,7 @@ async function relatorioFrequencia(de, ate) {
 function historicoFrequencia(id) {
   const {cultos, regs, nomes, de, ate} = freqDados;
   const linhas = [...cultos].reverse().map(c => [c, regs.find(f => f.culto_id === c.id && (f.membro_id || f.convertido_id) === id)]).filter(x => x[1]);
-  tela(`<button class="bt sec" onclick="relatorioFrequencia('${de}','${ate}').catch(falha)">Voltar</button>
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button>
     <button class="bt sec" onclick="window.print()">Imprimir / salvar PDF</button>
     <h2>${esc(nomes.get(id) || "Sem nome")}</h2><p>${mostra(de,"date")} a ${mostra(ate,"date")}: <b>${linhas.filter(x => x[1].presente).length}</b> presença(s) em ${linhas.length} culto(s).</p>
     <div class="area"><table><thead><tr><th>Culto</th><th>Data</th><th>Situação</th></tr></thead><tbody>${linhas.map(([c, f]) => `<tr><td>${esc(c.titulo)}</td><td>${esc(mostra(c.data_culto,"datetime-local"))}</td><td>${f.presente ? "✅ Presente" : "❌ Faltou"}</td></tr>`).join("")}</tbody></table></div>`);
@@ -2059,7 +2157,7 @@ async function telaSeries() {
   series = await todos("agenda_series","titulo");
   const vivas = series.filter(se => !se.data_fim || se.data_fim >= hoje()).sort((a, b) => a.dia_semana - b.dia_semana || a.horario.localeCompare(b.horario));
   const edita = podeEditar("agenda");
-  tela(`<button class="bt sec" onclick="telaAgenda().catch(falha)">Voltar</button><h2>Programações fixas</h2>${edita ? `<button class="bt" onclick="editarSerie()">Nova programação</button>` : ""}
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Programações fixas</h2>${edita ? `<button class="bt" onclick="editarSerie()">Nova programação</button>` : ""}
     <div class="area"><table><tbody>${vivas.map(se => `<tr><td><b>${esc(se.titulo)}</b><br>${quando(se)} às ${se.horario.slice(0,5)}${se.descricao ? "<br>" + esc(se.descricao) : ""}</td><td>${edita ? `<button class="bt sec" onclick="editarSerie('${se.id}')">Editar</button><button class="bt sec" onclick="encerrarSerie('${se.id}').catch(falha)">Encerrar</button>` : ""}</td></tr>`).join("") || "<tr><td>Nenhuma programação fixa.</td></tr>"}</tbody></table></div>`);
 }
 function editarSerie(id, desde) {
@@ -2077,7 +2175,7 @@ function editarSerie(id, desde) {
     <label>Responsável<input name="responsavel" value="${esc(v.responsavel)}"></label>
     <label>Descrição<textarea name="descricao" rows="3">${esc(v.descricao)}</textarea></label>
     <label><input type="checkbox" class="caixa" name="substitui" ${v.substitui ? "checked" : ""}> Substitui a programação semanal do mesmo dia e horário</label>
-    <button class="bt">Salvar</button><button type="button" class="bt sec" onclick="telaSeries().catch(falha)">Cancelar</button><p class="msg" id="msg"></p></form>`);
+    <button class="bt">Salvar</button><button type="button" class="bt sec" onclick="voltarTela()">Cancelar</button><p class="msg" id="msg"></p></form>`);
   $("fsr").onsubmit = async e => {
     e.preventDefault();
     const f = e.target.elements, botao = e.target.querySelector(".bt");
@@ -2122,7 +2220,7 @@ async function telaHistorico() {
 }
 async function telaMinisterio(id) {
   tela("<p>Carregando...</p>");
-  const voltaM = `<button class="bt sec" onclick="abrir('ministerios')">Voltar</button>`;
+  const voltaM = `<button class="bt sec" onclick="voltarTela()">← Voltar</button>`;
   const teste = await db.from("ministry_members").select("id, ministerios(id)").limit(1);
   if (teste.error) return tela(`${voltaM}<p>Esta parte ainda precisa ser ativada no banco de dados.</p>`);
   const [ministerios, membros, vinculos] = await Promise.all([todos("ministerios","nome"), todos("members","full_name"), todos("ministry_members")]);
@@ -2301,7 +2399,7 @@ const linhaMin = r => `<tr><td>${mostra(r.data_certificado || r.data_consagracao
 async function historicoMinisterial(membro) {
   tela("<p>Carregando...</p>");
   const regs = (await todos("reconhecimentos_ministeriais","criado_em")).filter(r => r.membro_id === membro);
-  tela(`<button class="bt sec" onclick="abrir('reconhecimento')">Voltar</button><h2>Histórico ministerial de ${esc(pessoasMin.get(membro))}</h2><div class="area"><table><tbody>${regs.map(linhaMin).join("")}</tbody></table></div>`);
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Histórico ministerial de ${esc(pessoasMin.get(membro))}</h2><div class="area"><table><tbody>${regs.map(linhaMin).join("")}</tbody></table></div>`);
 }
 async function ministerialDoMembro(membro) {
   const regs = (await todos("reconhecimentos_ministeriais","criado_em")).filter(r => r.membro_id === membro);
@@ -2485,7 +2583,7 @@ async function documentos(k, id) {
   const {data: r, error} = await db.from(M[k][2]).select("*").eq("id", id).single();
   if (error) return falha(error);
   const nome = r.full_name || r.nome;
-  tela(`<button class="bt sec" onclick="abrir('${k}')">Voltar</button><h2>Documentos de ${esc(nome)}</h2><div id="docs"></div>`);
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Documentos de ${esc(nome)}</h2><div id="docs"></div>`);
   await Promise.all(['700 30px "Jost"','400 20px "Source Serif 4"','700 20px "Source Serif 4"','400 15px "Borel"','700 14px "Cormorant Garamond"'].map(f => document.fonts.load(f)));
   const lista = [...DOCS[k]];
   let batismo = null, donoId = k === "membros" ? r.id : r.membro_id;
@@ -2729,7 +2827,7 @@ async function fichasEmLote(arquivos) {
     if (!achados.full_name) achados.full_name = nomeDoArquivo(a, cadastrados) || undefined;
     lote.push({a, problema, ...achados, achados});
   }
-  tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Conferir fichas (${lote.length})</h2>
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Conferir fichas (${lote.length})</h2>
     <p>Confira cada linha. Digite o começo do nome e escolha na lista: se o membro <b>já está cadastrado</b>, a ficha vai para o cadastro dele, sem criar outro. Sem nome, é guardada como "Ficha sem nome". Desmarque o que não quiser salvar.</p>
     <datalist id="nomesMembros">${cadastrados.filter(m => !semNome(m)).map(m => `<option value="${esc(m.full_name)}">`).join("")}</datalist>
     <div class="area"><table><thead><tr><th>Salvar</th><th>Arquivo</th><th>Número</th><th>Nome completo</th><th>Nascimento</th><th>Telefone</th><th>Sexo</th><th>Resultado</th></tr></thead><tbody>${lote.map((f, i) => `<tr id="l${i}">
@@ -2851,7 +2949,7 @@ async function telaAnexos(id) {
   tela("<p>Carregando...</p>");
   const {data, error} = await db.storage.from("documentos").list(pasta, {sortBy:{column:"name", order:"desc"}});
   if (error) return falha(error);
-  tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Anexos de ${esc(m.full_name)}</h2>
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Anexos de ${esc(m.full_name)}</h2>
     <label>Tipo de documento<select id="tipoAnexo">${["Ficha de cadastro","Certidão de casamento","Certificado de batismo","Documento pessoal","Outro"].map(t => `<option>${t}</option>`).join("")}</select></label>
     <label>Arquivo (PDF ou foto, até 10 MB)<input type="file" id="arqAnexo" accept="application/pdf,image/jpeg,image/png"></label>
     <button class="bt" onclick="anexar('${id}', this)">Anexar</button><p class="msg" id="msg"></p>
@@ -2944,7 +3042,7 @@ async function recortarFoto(id, nome) {
     const {data, error} = await db.storage.from("documentos").download(`anexos/${id}/${nome}`);
     if (error) throw error;
     const original = await paginaComoImagem(data, nome);
-    tela(`<button class="bt sec" onclick="telaAnexos('${id}')">Voltar</button><h2>Marque a foto</h2>
+    tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Marque a foto</h2>
       <p>Arraste do canto de cima da foto até o canto de baixo. Depois clique em Salvar.</p>
       <button class="bt" id="salvarFoto" disabled>Salvar esta foto</button><p class="msg" id="msg"></p>
       <canvas id="ficha" style="width:100%;border:1px solid #cfd7e4;touch-action:none;cursor:crosshair"></canvas>`);
@@ -2978,12 +3076,12 @@ async function recortarFoto(id, nome) {
       if (error) { e.target.disabled = false; return $("msg").textContent = "Não foi possível salvar: " + error.message; }
       documentos("membros", id);
     };
-  } catch (err) { tela(`<button class="bt sec" onclick="telaAnexos('${id}')">Voltar</button><p class="msg">Não foi possível abrir: ${esc(err.message)}</p>`); }
+  } catch (err) { tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><p class="msg">Não foi possível abrir: ${esc(err.message)}</p>`); }
 }
 
 function telaAcesso(id) {
   const m = lista.find(x => x.id === id);
-  tela(`<button class="bt sec" onclick="abrir('membros')">Voltar</button><h2>Acesso de ${esc(m.full_name)}</h2>
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Acesso de ${esc(m.full_name)}</h2>
     <p><b>Login:</b> telefone com DDD (${esc(telefoneLogin(m.phone)) || "não cadastrado"})<br>
     <b>Primeira senha:</b> data de nascimento, só os números (dia, mês e ano)<br>
     O membro terá que trocar a senha no primeiro acesso. Crie o acesso quando for avisá-lo.</p>
@@ -3001,7 +3099,7 @@ function telaAcesso(id) {
 }
 
 function telaMinhaSenha() {
-  tela(`<button class="bt sec" onclick="entrou()">Voltar</button><h2>Trocar minha senha</h2>
+  tela(`<button class="bt sec" onclick="voltarTela()">← Voltar</button><h2>Trocar minha senha</h2>
     <form id="fm"><label>Senha atual<input type="password" name="senha" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
     <label>Nova senha (mínimo 8 caracteres)<input type="password" name="s1" minlength="8" autocomplete="new-password" required></label>
     <label>Repita a nova senha<input type="password" name="s2" minlength="8" autocomplete="new-password" required></label>
@@ -3169,6 +3267,7 @@ $("login").onsubmit = async e => {
 };
 $("btSenha").onclick = () => telaMinhaSenha();
 $("btSair").onclick = async () => { try { await (await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.unsubscribe(); } catch {} await db.auth.signOut(); location.reload(); };
+ligarNavegacao();
 entrou();
 </script>
 </body>
